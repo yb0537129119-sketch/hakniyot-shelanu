@@ -43,7 +43,7 @@ export async function getSession(req,db){const raw=cookieValue(req,"bc_session")
 export async function createSession(db,userId){const token=randomToken(32),th=await sha256(token),expires=new Date(Date.now()+7*86400000).toISOString().replace("T"," ").slice(0,19);await db.prepare("INSERT INTO sessions(id,user_id,token_hash,expires_at) VALUES(?,?,?,?)").bind(randomId(),userId,th,expires).run();return token}
 export async function audit(db,actorType,actorId,branchId,action,entity,entityId,before,after){await db.prepare("INSERT INTO audit_log(id,actor_type,actor_id,branch_id,action,entity,entity_id,before_json,after_json) VALUES(?,?,?,?,?,?,?,?,?)").bind(randomId(),actorType,actorId,branchId||null,action,entity,entityId,before==null?null:JSON.stringify(before),after==null?null:JSON.stringify(after)).run()}
 export function normalizePhone(v){let d=String(v||"").replace(/\D/g,"");if(d.startsWith("00"))d=d.slice(2);if(d.startsWith("0"))d="972"+d.slice(1);if(d.startsWith("5")&&d.length===9)d="972"+d;return d}
-export const validDate=v=>/^\d{4}-\d{2}-\d{2}$/.test(String(v||""))&&!Number.isNaN(Date.parse(String(v)+"T12:00:00Z"));
+export const validDate=v=>{const s=String(v||"");if(!/^\d{4}-\d{2}-\d{2}$/.test(s))return false;const [y,m,d]=s.split("-").map(Number),x=new Date(Date.UTC(y,m-1,d));return x.getUTCFullYear()===y&&x.getUTCMonth()===m-1&&x.getUTCDate()===d};
 export const validTime=v=>/^([01]\d|2[0-3]):[0-5]\d$/.test(String(v||""));
 export const minutes=v=>{const [h,m]=String(v).split(":").map(Number);return h*60+m};
 export const isOwner=u=>!!u&&u.role==="owner";
