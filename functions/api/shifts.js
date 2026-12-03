@@ -99,7 +99,7 @@ export async function onRequestPost({request,env}) {
       db.prepare("SELECT c.*,e.name AS employee_name FROM confirmations c JOIN employees e ON e.id=c.employee_id JOIN employee_branches eb ON eb.employee_id=e.id WHERE eb.branch_id IN ("+marks+") AND c.week_start BETWEEN ? AND ? GROUP BY c.employee_id,c.week_start ORDER BY e.name").bind(...ids,from,to).all(),
       db.prepare("SELECT * FROM day_notes WHERE branch_id IN ("+marks+") AND note_date BETWEEN ? AND ? ORDER BY note_date").bind(...ids,from,to).all(),
       db.prepare("SELECT * FROM schedule_defaults WHERE branch_id IN ("+marks+") ORDER BY weekday,slot").bind(...ids).all(),
-      db.prepare("SELECT * FROM audit_log WHERE branch_id IN ("+marks+") ORDER BY created_at DESC LIMIT 30").bind(...ids).all(),
+      db.prepare("SELECT a.*,COALESCE(u.name,e.name,'משתמש') AS actor_name FROM audit_log a LEFT JOIN users u ON a.actor_type='user' AND u.id=a.actor_id LEFT JOIN employees e ON a.actor_type='employee' AND e.id=a.actor_id WHERE a.branch_id IN ("+marks+") ORDER BY a.created_at DESC LIMIT 30").bind(...ids).all(),
       db.prepare("SELECT employee_id,created_at FROM employee_links WHERE revoked_at IS NULL ORDER BY created_at DESC").all()
     ]);
     const staffMap=new Map();
