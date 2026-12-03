@@ -121,6 +121,7 @@
           <section class="panel">
             <div class="panel-heading"><div><p class="kicker">NEW ASSIGNMENT</p><h2>הוספת משמרת</h2></div><span class="panel-icon">＋</span></div>
             <form id="assignmentForm" class="form-stack compact">
+              <label>סניף<select id="assignmentBranch" required></select></label>
               <label>עובד<select id="assignmentEmployee" required></select></label>
               <label>תאריך<input id="assignmentDate" type="date" required></label>
               <label>סוג משמרת<select id="assignmentSlot"><option value="morning">בוקר</option><option value="evening">ערב</option><option value="late">ערב מאוחר</option><option value="off">חופש - יום מלא</option></select></label>
@@ -163,6 +164,7 @@
           <section class="panel">
             <div class="panel-heading"><div><p class="kicker">DAY NOTE</p><h2>הערה ליום</h2></div></div>
             <form id="dayNoteForm" class="form-stack compact">
+              <label>סניף<select id="noteBranch" required></select></label>
               <label>תאריך<input id="noteDate" type="date" required></label>
               <label>הערה<textarea id="noteText" rows="3" maxlength="1000" placeholder="חג, אירוע, שינוי מיוחד..."></textarea></label>
               <button class="btn btn-soft full" type="submit">שמירת הערה</button>
@@ -214,6 +216,7 @@
       <div class="panel-heading"><div><p class="kicker">EDIT ASSIGNMENT</p><h2 id="editTitle">עריכת משמרת</h2></div><button id="closeEditBtn" class="btn btn-ghost">✕</button></div>
       <form id="editForm" class="form-stack compact">
         <input id="editId" type="hidden"><input id="editVersion" type="hidden">
+        <label>סניף<select id="editBranch" required></select></label>
         <label>עובד<select id="editEmployee" required></select></label>
         <label>תאריך<input id="editDate" type="date" required></label>
         <label>סוג משמרת<select id="editSlot"><option value="morning">בוקר</option><option value="evening">ערב</option><option value="late">ערב מאוחר</option><option value="off">חופש - יום מלא</option></select></label>
