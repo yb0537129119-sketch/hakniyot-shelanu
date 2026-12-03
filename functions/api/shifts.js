@@ -277,7 +277,7 @@ export async function onRequestPost({request,env}) {
   if(action==="undoLast") {
     const branchId=String(d.branchId||"");
     await needBranch(user,branchId);
-    const log=await db.prepare("SELECT * FROM audit_log WHERE branch_id=? AND entity='assignment' AND action IN ('assignment.create','assignment.update','assignment.delete','assignment.copy') ORDER BY created_at DESC LIMIT 1").bind(branchId).first();
+    const log=await db.prepare("SELECT l.* FROM audit_log l WHERE l.branch_id=? AND l.entity='assignment' AND l.action IN ('assignment.create','assignment.update','assignment.delete','assignment.copy') AND NOT EXISTS (SELECT 1 FROM audit_log u WHERE u.action='assignment.undo' AND u.entity_id=l.id) ORDER BY l.created_at DESC LIMIT 1").bind(branchId).first();
     if(!log)return fail("אין שינוי שיבוץ אחרון שאפשר לבטל.");
     const before=log.before_json?JSON.parse(log.before_json):null,after=log.after_json?JSON.parse(log.after_json):null;
     if(log.action==="assignment.create"||log.action==="assignment.copy") {
