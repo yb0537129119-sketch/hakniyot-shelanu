@@ -43,7 +43,7 @@ function renderApp(){
   const all=state.user.role==="owner";
   $("branchSelect").disabled=state.user.role!=="owner"&&state.branches.length<=1;
   $("copyWeekBtn").disabled=!state.branch;
-  renderBranchChoices();renderEmployees();renderEmployeeSelects();renderSchedule();renderWarnings();renderConfirmations();renderAudit();
+  renderBranchChoices();renderEmployees();renderEmployeeSelects();populateDefaultEditor();renderSchedule();renderWarnings();renderConfirmations();renderAudit();
   if(all)loadManagers().catch(()=>{});
 }
 function renderBranchChoices(){
@@ -53,7 +53,14 @@ function renderBranchChoices(){
   $("managerBranchChoices").innerHTML=state.branches.map(b=>'<label class="check-choice"><input type="checkbox" name="managerBranch" value="'+esc(b.id)+'"><span>'+esc(b.name)+'</span></label>').join("");
   const options=state.branches.map(b=>'<option value="'+esc(b.id)+'">'+esc(b.name)+'</option>').join("");
   const preferred=state.branch||state.branches[0]?.id||"";
-  ["assignmentBranch","noteBranch","editBranch"].forEach(id=>{const el=$(id);const previous=el.value;el.innerHTML=options;el.value=id==="editBranch"&&state.branches.some(b=>b.id===previous)?previous:preferred});
+  ["assignmentBranch","noteBranch","editBranch","defaultsBranch"].forEach(id=>{const el=$(id);const previous=el.value;el.innerHTML=options;el.value=id==="editBranch"&&state.branches.some(b=>b.id===previous)?previous:preferred});
+}
+function populateDefaultEditor(){
+  const branchId=$("defaultsBranch").value||currentBranch()?.id;
+  const weekday=Number($("defaultsWeekday").value),slot=$("defaultsSlot").value;
+  const d=state.defaults.find(x=>x.branch_id===branchId&&Number(x.weekday)===weekday&&x.slot===slot);
+  if(d){$("defaultsStart").value=d.start_time;$("defaultsEnd").value=d.end_time}
+  else{$("defaultsStart").value="";$("defaultsEnd").value=""}
 }
 function renderEmployeeSelects(){
   const list=state.employees.filter(e=>e.active!==false);
@@ -195,6 +202,8 @@ function attachEvents(){
   $("assignmentDate").onchange=()=>updateAssignmentDefaults();
   $("assignmentBranch").onchange=()=>updateAssignmentDefaults();
   $("assignmentSlot").onchange=()=>{const off=$("assignmentSlot").value==="off";$("assignmentTimes").hidden=off;if(!off)updateAssignmentDefaults()};
+  ["defaultsBranch","defaultsWeekday","defaultsSlot"].forEach(id=>$(id).onchange=populateDefaultEditor);
+  $("defaultsForm").onsubmit=async e=>{e.preventDefault();setError("defaultsError","");try{await api({action:"updateScheduleDefault",branchId:$("defaultsBranch").value,weekday:Number($("defaultsWeekday").value),slot:$("defaultsSlot").value,startTime:$("defaultsStart").value,endTime:$("defaultsEnd").value});await loadData();setError("defaultsError","השעות נשמרו לסניף הנבחר.")}catch(x){setError("defaultsError",x.message)}};
   $("assignmentForm").onsubmit=async e=>{e.preventDefault();setError("assignmentError","");const branchId=$("assignmentBranch").value;if(!branchId){setError("assignmentError","בחר סניף לפני הוספת משמרת.");return}try{await api({action:"addAssignment",branchId:branchId,employeeId:$("assignmentEmployee").value,date:$("assignmentDate").value,slot:$("assignmentSlot").value,startTime:$("assignmentStart").value,endTime:$("assignmentEnd").value,notes:$("assignmentNotes").value});$("assignmentNotes").value="";await loadData()}catch(x){setError("assignmentError",x.message)}};
   $("employeeForm").onsubmit=async e=>{e.preventDefault();setError("employeeError","");const ids=state.user.role==="owner"?[...document.querySelectorAll('input[name="employeeBranch"]:checked')].map(x=>x.value):state.branches.map(b=>b.id);try{await api({action:"addEmployee",name:$("employeeName").value,phone:$("employeePhone").value,branchIds:ids});$("employeeName").value="";$("employeePhone").value="";await loadData()}catch(x){setError("employeeError",x.message)}};
   $("managerForm").onsubmit=async e=>{e.preventDefault();setError("managerError","");const branchIds=[...document.querySelectorAll('input[name="managerBranch"]:checked')].map(x=>x.value);try{await auth({action:"createManager",name:$("managerName").value,email:$("managerEmail").value,password:$("managerPassword").value,branchIds});$("managerName").value="";$("managerEmail").value="";$("managerPassword").value="";document.querySelectorAll('input[name="managerBranch"]').forEach(x=>x.checked=false);await loadManagers()}catch(x){setError("managerError",x.message)}};
