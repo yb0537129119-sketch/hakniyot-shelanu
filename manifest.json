@@ -1,10 +1,10 @@
 {
-  "name": "מעקב האכלות",
-  "short_name": "האכלות",
+  "name": "בראשית - מערכת משמרות",
+  "short_name": "משמרות בראשית",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#f7f8fc",
-  "theme_color": "#f7f8fc",
+  "background_color": "#f4efe4",
+  "theme_color": "#171411",
   "lang": "he",
   "dir": "rtl",
   "icons": [
