@@ -205,7 +205,9 @@ function attachEvents(){
   $("copyWeekBtn").onclick=async()=>{const b=currentBranch();if(!b){alert("בחר סניף מסוים כדי להעתיק שבוע קודם.");return}if(!confirm("להעתיק את השיבוצים מהשבוע הקודם? ימולאו רק משבצות ריקות."))return;try{const d=await api({action:"copyPreviousWeek",branchId:b.id,weekStart:state.weekStart});alert("הועתקו "+d.copied+" משמרות. "+d.skipped+" דולגו כי כבר קיים שיבוץ.");await loadData()}catch(x){alert(x.message)}};
   $("undoBtn").onclick=async()=>{const b=currentBranch();if(!b){alert("בחר סניף מסוים.");return}if(!confirm("לבטל את שינוי השיבוץ האחרון בסניף?"))return;try{await api({action:"undoLast",branchId:b.id});await loadData()}catch(x){alert(x.message)}};
   $("csvBtn").onclick=downloadCsv;
-  $("printBtn").onclick=()=>window.print();
+  $("monthCsvBtn").onclick=()=>downloadMonthCsv().catch(e=>alert(e.message));
+  $("printBtn").onclick=()=>{preparePrintBoard();window.print()};
+  window.onafterprint=()=>{$("printBoard").hidden=true};
   $("whatsappTextBtn").onclick=async()=>{try{await navigator.clipboard.writeText(makeWeekText());alert("סידור השבוע הועתק. אפשר להדביק בקבוצת הוואטסאפ.")}catch{alert("לא ניתן להעתיק אוטומטית במכשיר הזה.")}};
 }
 function updateAssignmentDefaults(){
@@ -226,6 +228,42 @@ function downloadCsv(){
   const csv="\uFEFF"+data.map(r=>r.map(quote).join(",")).join("\r\n");
   const blob=new Blob([csv],{type:"text/csv;charset=utf-8;"}),url=URL.createObjectURL(blob),a=document.createElement("a");
   a.href=url;a.download="bereshit-shifts-"+state.weekStart+".csv";a.click();URL.revokeObjectURL(url);
+}
+async function downloadMonthCsv(){
+  const month=state.weekStart.slice(0,7),parts=month.split("-").map(Number);
+  const from=month+"-01",to=localDate(new Date(parts[0],parts[1],0,12));
+  const d=await api({action:"load",branch:state.branch,from,to});
+  const groups={};
+  (d.assignments||[]).filter(a=>a.slot!=="off").forEach(a=>{
+    const key=a.employee_id+"|"+a.branch_id;
+    if(!groups[key])groups[key]={name:a.employee_name,branch:a.branch_name,hours:0,days:new Set()};
+    groups[key].hours+=hoursBetween(a.start_time,a.end_time);groups[key].days.add(a.shift_date);
+  });
+  const q=x=>'"'+String(x??"").replace(/"/g,'""')+'"';
+  const rows=[["שם העובד","סניף","שעות מתוכננות","ימי עבודה"],...Object.values(groups).sort((a,b)=>a.name.localeCompare(b.name,"he")).map(x=>[x.name,x.branch,x.hours.toFixed(2),x.days.size])];
+  const blob=new Blob(["\\uFEFF"+rows.map(row=>row.map(q).join(",")).join("\\r\\n")],{type:"text/csv;charset=utf-8;"});
+  const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="bereshit-monthly-hours-"+month+".csv";a.click();URL.revokeObjectURL(url);
+}
+function preparePrintBoard(){
+  const branches=state.branch?state.branches.filter(b=>b.id===state.branch):state.branches;
+  const days=Array.from({length:7},(_,i)=>addDays(state.weekStart,i));
+  let html='<header class="print-header"><p>קליית בראשית · COFFEE CHAMPIONS</p><h1>סידור עבודה שבועי</h1><span>שבוע החל מ-'+esc(niceDate(state.weekStart,{day:"numeric",month:"long",year:"numeric"}))+'</span></header>';
+  html+='<div class="print-branches">';
+  branches.forEach(branch=>{
+    html+='<section class="print-branch"><h2>'+esc(branch.name)+'</h2>';
+    days.forEach(date=>{
+      const rows=state.assignments.filter(a=>a.branch_id===branch.id&&a.shift_date===date);
+      html+='<div class="print-day"><strong>'+esc(DAY_LABEL[parseDate(date).getDay()])+' · '+esc(niceDate(date,{day:"numeric",month:"numeric"}))+'</strong>';
+      if(rows.length)html+='<ul>'+rows.map(a=>'<li><b>'+esc(a.employee_name)+'</b> · '+esc(SLOT_LABEL[a.slot]||a.slot)+' · '+(a.slot==="off"?"חופש":'<bdi dir="ltr">'+esc(a.start_time)+' - '+esc(a.end_time)+'</bdi>')+(a.notes?' · '+esc(a.notes):"")+'</li>').join("")+'</ul>';
+      else html+='<span class="print-empty">אין שיבוצים</span>';
+      const note=state.dayNotes.find(n=>n.branch_id===branch.id&&n.note_date===date);
+      if(note)html+='<p class="print-note">'+esc(note.text)+'</p>';
+      html+='</div>';
+    });
+    html+='</section>';
+  });
+  html+='</div><footer class="print-footer">הופק ממערכת המשמרות של בראשית</footer>';
+  $("printBoard").innerHTML=html;$("printBoard").hidden=false;
 }
 async function afterLogin(){
   if(state.user.mustChangePassword){showOnly("passwordShell");return}
