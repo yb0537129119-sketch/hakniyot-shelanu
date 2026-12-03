@@ -104,7 +104,7 @@ export async function onRequestPost({request,env}) {
     ]);
     const staffMap=new Map();
     for(const e of employees.results||[]){if(!staffMap.has(e.id))staffMap.set(e.id,{id:e.id,name:e.name,phone:e.phone,active:!!e.active,branches:[],linkCreatedAt:e.link_created_at||null});staffMap.get(e.id).branches.push({id:e.branch_id,name:e.branch_name})}
-    return json({branches:selected,assignments:assignments.results||[],employees:[...staffMap.values()],availability:availability.results||[],confirmations:confirmations.results||[],dayNotes:dayNotes.results||[],defaults:defaults.results||[],audit:auditRows.results||[]});
+    return json({branches:allowed,assignments:assignments.results||[],employees:[...staffMap.values()],availability:availability.results||[],confirmations:confirmations.results||[],dayNotes:dayNotes.results||[],defaults:defaults.results||[],audit:auditRows.results||[]});
   }
 
   if(action==="addEmployee") {
