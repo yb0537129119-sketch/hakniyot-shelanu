@@ -160,25 +160,29 @@ export async function onRequestPost({request,env}) {
     if(!await assertEmployeeBranch(db,employeeId,branchId))return fail("העובד אינו משויך לסניף הזה.");
     const existingOff=await db.prepare("SELECT id FROM assignments WHERE employee_id=? AND shift_date=? AND slot='off'").bind(employeeId,date).first();
     if(slot!=="off"&&existingOff)return fail("העובד מסומן בחופש ביום הזה. הסר את החופש לפני שיבוץ.",409);
-    let start=slot==="off"?"00:00":String(d.startTime||""),end=slot==="off"?"00:00":String(d.endTime||"");
+    const startTime=slot==="off"?"00:00":String(d.startTime||""),endTime=slot==="off"?"00:00":String(d.endTime||"");
     if(slot!=="off") {
-      if(!validTime(start)||!validTime(end)||minutes(end)<=minutes(start))return fail("שעות המשמרת אינן תקינות.");
+      if(!validTime(startTime)||!validTime(endTime)||minutes(endTime)<=minutes(startTime))return fail("שעות המשמרת אינן תקינות.");
       const def=await db.prepare("SELECT 1 AS ok FROM schedule_defaults WHERE branch_id=? AND weekday=? AND slot=?").bind(branchId,new Date(date+"T12:00:00").getDay(),slot).first();
       if(!def)return fail("אין משמרת מסוג זה ביום שנבחר. שבת סגורה, ובשישי יש רק בוקר.");
-    } else {
-      const other=await db.prepare("SELECT * FROM assignments WHERE employee_id=? AND shift_date=?").bind(employeeId,date).all();
-      for(const old of other.results||[]) {
-        await db.prepare("DELETE FROM assignments WHERE id=?").bind(old.id).run();
-        await audit(db,"user",user.id,old.branch_id,"assignment.delete","assignment",old.id,old,null);
-      }
     }
     const id=randomId(),notes=String(d.notes||"").trim().slice(0,500);
-    try {
-      await db.prepare("INSERT INTO assignments(id,employee_id,branch_id,shift_date,slot,start_time,end_time,notes,created_by) VALUES(?,?,?,?,?,?,?,?,?)")
-        .bind(id,employeeId,branchId,date,slot,start,end,notes,user.id).run();
-    } catch(e) {
-      if(String(e.message).includes("UNIQUE"))return fail("העובד כבר שובץ לאותה משמרת בתאריך הזה, אולי בסניף השני. לא דרסתי את השיבוץ הקיים.",409);
-      throw e;
+    if(slot==="off") {
+      const other=await db.prepare("SELECT * FROM assignments WHERE employee_id=? AND shift_date=?").bind(employeeId,date).all();
+      const statements=[
+        db.prepare("DELETE FROM assignments WHERE employee_id=? AND shift_date=?").bind(employeeId,date),
+        db.prepare("INSERT INTO assignments(id,employee_id,branch_id,shift_date,slot,start_time,end_time,notes,created_by) VALUES(?,?,?,?,?,?,?,?,?)").bind(id,employeeId,branchId,date,slot,startTime,endTime,notes,user.id)
+      ];
+      await db.batch(statements);
+      for(const old of other.results||[])await audit(db,"user",user.id,old.branch_id,"assignment.delete","assignment",old.id,old,null);
+    } else {
+      try {
+        await db.prepare("INSERT INTO assignments(id,employee_id,branch_id,shift_date,slot,start_time,end_time,notes,created_by) VALUES(?,?,?,?,?,?,?,?,?)")
+          .bind(id,employeeId,branchId,date,slot,startTime,endTime,notes,user.id).run();
+      } catch(e) {
+        if(String(e.message).includes("UNIQUE")||String(e.message).includes("employee_day_off_conflict"))return fail("העובד כבר שובץ למשמרת הזו או מסומן בחופש בתאריך הזה. לא שיניתי את השיבוץ הקיים.",409);
+        throw e;
+      }
     }
     const after=await db.prepare("SELECT * FROM assignments WHERE id=?").bind(id).first();
     await audit(db,"user",user.id,branchId,"assignment.create","assignment",id,null,after);
