@@ -52,7 +52,8 @@ function renderBranchChoices(){
   $("employeeBranchChoices").innerHTML=owner?state.branches.map(b=>'<label class="check-choice"><input type="checkbox" name="employeeBranch" value="'+esc(b.id)+'" '+(currentIds.includes(b.id)?"checked":"")+'><span>'+esc(b.name)+'</span></label>').join(""):state.branches.map(b=>'<span class="branch-tag">'+esc(b.name)+'</span>').join("");
   $("managerBranchChoices").innerHTML=state.branches.map(b=>'<label class="check-choice"><input type="checkbox" name="managerBranch" value="'+esc(b.id)+'"><span>'+esc(b.name)+'</span></label>').join("");
   const options=state.branches.map(b=>'<option value="'+esc(b.id)+'">'+esc(b.name)+'</option>').join("");
-  ["assignmentBranch","noteBranch","editBranch"].forEach(id=>{const el=$(id);const previous=el.value;el.innerHTML=options;el.value=state.branches.some(b=>b.id===previous)?previous:(state.branch||state.branches[0]?.id||"")});
+  const preferred=state.branch||state.branches[0]?.id||"";
+  ["assignmentBranch","noteBranch","editBranch"].forEach(id=>{const el=$(id);const previous=el.value;el.innerHTML=options;el.value=id==="editBranch"&&state.branches.some(b=>b.id===previous)?previous:preferred});
 }
 function renderEmployeeSelects(){
   const list=state.employees.filter(e=>e.active!==false);
@@ -277,6 +278,7 @@ async function initAuth(){
   if(worker){state.workerToken=worker;await initWorker();return}
   try{
     const r=await fetch("/api/auth",{cache:"no-store"}),d=await r.json();
+    if(!r.ok)throw new Error(d.error||"לא ניתן לבדוק את מצב ההתחברות.");
     if(d.authenticated){state.user=d.user;await afterLogin();return}
     showOnly("authShell");
     $("setupForm").hidden=!d.setupRequired;$("loginForm").hidden=!!d.setupRequired;
@@ -285,6 +287,7 @@ async function initAuth(){
   }catch(e){showOnly("authShell");$("loginForm").hidden=false;setError("loginError","לא ניתן להתחבר לשרת. בדוק שהפריסה הושלמה ושחיבור D1 בשם DB פעיל.")}
 }
 function renderWorkerSchedule(data){
+  state.workerAvailability=data.availability||[];
   $("workerName").textContent="שלום "+data.employee.name;
   const days=Array.from({length:7},(_,i)=>addDays(state.workerWeekStart,i));
   $("workerWeekLabel").textContent=niceDate(state.workerWeekStart,{day:"numeric",month:"short"})+" - "+niceDate(addDays(state.workerWeekStart,6),{day:"numeric",month:"short"});
@@ -309,7 +312,7 @@ async function initWorker(){
   $("workerPrevWeek").onclick=()=>{state.workerWeekStart=addDays(state.workerWeekStart,-7);workerLoad().catch(e=>alert(e.message))};
   $("workerNextWeek").onclick=()=>{state.workerWeekStart=addDays(state.workerWeekStart,7);workerLoad().catch(e=>alert(e.message))};
   $("workerConfirmBtn").onclick=async()=>{try{await api({action:"employeeConfirm",token:state.workerToken,weekStart:state.workerWeekStart,status:"confirmed"});$("workerFeedback").textContent="האישור נשמר ונשלח למנהל.";await workerLoad()}catch(e){$("workerFeedback").textContent=e.message}};
-  $("workerConstraintBtn").onclick=async()=>{const dates=[...document.querySelectorAll("#workerAvailabilityDays input:checked")].map(x=>x.value),reason=$("workerConstraintNote").value;try{if(dates.length)await api({action:"employeeAvailability",token:state.workerToken,dates,reason});await api({action:"employeeConfirm",token:state.workerToken,weekStart:state.workerWeekStart,status:"constraint",note:reason||("ימים לא זמינים: "+dates.join(", "))});$("workerFeedback").textContent="האילוץ נשמר ונשלח למנהל.";await workerLoad()}catch(e){$("workerFeedback").textContent=e.message}};
+  $("workerConstraintBtn").onclick=async()=>{const allDates=[...document.querySelectorAll("#workerAvailabilityDays input")].map(x=>x.value),dates=[...document.querySelectorAll("#workerAvailabilityDays input:checked")].map(x=>x.value),clearDates=allDates.filter(x=>!dates.includes(x)&&state.workerAvailability.some(a=>a.available_date===x)),reason=$("workerConstraintNote").value.trim();if(!dates.length&&!clearDates.length&&!reason){$("workerFeedback").textContent="סמן יום שאינך זמין או כתוב את פירוט האילוץ.";return}try{if(dates.length||clearDates.length)await api({action:"employeeAvailability",token:state.workerToken,dates,clearDates,reason});await api({action:"employeeConfirm",token:state.workerToken,weekStart:state.workerWeekStart,status:dates.length||reason?"constraint":"confirmed",note:reason||("ימים לא זמינים: "+dates.join(", "))});$("workerFeedback").textContent="האילוץ נשמר ונשלח למנהל.";await workerLoad()}catch(e){$("workerFeedback").textContent=e.message}};
 }
 attachEvents();
 initAuth().catch(e=>{showOnly("authShell");setError("loginError",e.message)});
