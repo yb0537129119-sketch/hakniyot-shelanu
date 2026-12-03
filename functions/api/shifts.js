@@ -235,6 +235,20 @@ export async function onRequestPost({request,env}) {
     return json({ok:true});
   }
 
+  if(action==="updateScheduleDefault") {
+    const branchId=String(d.branchId||""),weekday=Number(d.weekday),slot=String(d.slot||""),start=String(d.startTime||""),end=String(d.endTime||"");
+    await needBranch(user,branchId);
+    if(!Number.isInteger(weekday)||weekday<0||weekday>5||!["morning","evening","late"].includes(slot))return fail("יום או סוג משמרת אינם תקינים.");
+    if(!validTime(start)||!validTime(end)||minutes(end)<=minutes(start))return fail("טווח השעות אינו תקין.");
+    if(weekday!==4&&slot==="late")return fail("ערב מאוחר מוגדר רק ליום חמישי בפיילוט.");
+    if(weekday===5&&slot!=="morning")return fail("ביום שישי מוגדרת משמרת בוקר בלבד.");
+    const before=await db.prepare("SELECT * FROM schedule_defaults WHERE branch_id=? AND weekday=? AND slot=?").bind(branchId,weekday,slot).first();
+    await db.prepare("INSERT INTO schedule_defaults(branch_id,weekday,slot,start_time,end_time) VALUES(?,?,?,?,?) ON CONFLICT(branch_id,weekday,slot) DO UPDATE SET start_time=excluded.start_time,end_time=excluded.end_time").bind(branchId,weekday,slot,start,end).run();
+    const after=await db.prepare("SELECT * FROM schedule_defaults WHERE branch_id=? AND weekday=? AND slot=?").bind(branchId,weekday,slot).first();
+    await audit(db,"user",user.id,branchId,"schedule_default.update","schedule_default",branchId+":"+weekday+":"+slot,before,after);
+    return json({ok:true});
+  }
+
   if(action==="setDayNote") {
     const branchId=String(d.branchId||""),date=String(d.date||""),text=String(d.text||"").trim().slice(0,1000);
     await needBranch(user,branchId);
