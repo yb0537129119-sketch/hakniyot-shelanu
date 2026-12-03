@@ -103,7 +103,7 @@ function computeWarnings(){
     rows.sort((a,b)=>a.start_time.localeCompare(b.start_time));
     for(let i=0;i<rows.length;i++)for(let j=i+1;j<rows.length;j++){
       if(rows[i].branch_id!==rows[j].branch_id||rows[i].id!==rows[j].id){
-        if(minutes(rows[j].start_time)<minutes(rows[i].end_time))warnings.push({kind:"overlap",text:rows[i].employee_name+" שובץ/ה למשמרות חופפות ב-"+niceDate(rows[i].shift_date)+".",key:rows[i].employee_id+"|"+rows[i].shift_date});
+        if(rows[i].shift_date>=state.weekStart&&rows[i].shift_date<=addDays(state.weekStart,6)&&minutes(rows[j].start_time)<minutes(rows[i].end_time))warnings.push({kind:"overlap",text:rows[i].employee_name+" שובץ/ה למשמרות חופפות ב-"+niceDate(rows[i].shift_date)+".",key:rows[i].employee_id+"|"+rows[i].shift_date});
       }
     }
   });
