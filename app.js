@@ -221,17 +221,17 @@ function updateAssignmentDefaults(){
 }
 function makeWeekText(){
   const lines=["סידור עבודה · "+(state.branch?branchLabel(state.branch):"כל הסניפים"),"שבוע החל מ-"+niceDate(state.weekStart,{day:"numeric",month:"long",year:"numeric"})];
-  for(let i=0;i<7;i++){const date=addDays(state.weekStart,i);const rows=state.assignments.filter(a=>a.shift_date===date&&(state.branch===""||a.branch_id===state.branch));lines.push("",DAY_LABEL[parseDate(date).getDay()]+" "+niceDate(date));rows.forEach(a=>lines.push((state.branch?"":"["+a.branch_name+"] ") + a.employee_name+" · "+(SLOT_LABEL[a.slot]||a.slot)+" "+a.start_time+"-"+a.end_time));if(!rows.length)lines.push("אין שיבוצים")}
+  for(let i=0;i<7;i++){const date=addDays(state.weekStart,i);const rows=state.assignments.filter(a=>a.shift_date===date&&(state.branch===""||a.branch_id===state.branch));lines.push("",DAY_LABEL[parseDate(date).getDay()]+" "+niceDate(date));rows.forEach(a=>lines.push((state.branch?"":"["+a.branch_name+"] ") + a.employee_name+" · "+(SLOT_LABEL[a.slot]||a.slot)+" "+(a.slot==="off"?"יום חופש":a.start_time+"-"+a.end_time)));if(!rows.length)lines.push("אין שיבוצים")}
   return lines.join("\n");
 }
 function downloadCsv(){
   const rows=weekAssignments(),map={};
-  rows.forEach(a=>{if(!map[a.employee_id])map[a.employee_id]={name:a.employee_name,branches:new Set(),hours:0,days:new Set()};map[a.employee_id].branches.add(a.branch_name);map[a.employee_id].hours+=hoursBetween(a.start_time,a.end_time);map[a.employee_id].days.add(a.shift_date)});
+  rows.forEach(a=>{const key=a.employee_id+"|"+a.branch_id;if(!map[key])map[key]={name:a.employee_name,branch:a.branch_name,hours:0,days:new Set()};map[key].hours+=hoursBetween(a.start_time,a.end_time);map[key].days.add(a.shift_date)});
   const quote=x=>'"'+String(x??"").replace(/"/g,'""')+'"';
-  const data=[["שם העובד","סניפים","שעות מתוכננות","ימי עבודה"],...Object.values(map).map(e=>[e.name,[...e.branches].join(" / "),e.hours.toFixed(2),e.days.size])];
+  const data=[["שם העובד","סניף","שעות מתוכננות","ימי עבודה"],...Object.values(map).sort((a,b)=>a.name.localeCompare(b.name,"he")).map(e=>[e.name,e.branch,e.hours.toFixed(2),e.days.size])];
   const csv="\uFEFF"+data.map(r=>r.map(quote).join(",")).join("\r\n");
   const blob=new Blob([csv],{type:"text/csv;charset=utf-8;"}),url=URL.createObjectURL(blob),a=document.createElement("a");
-  a.href=url;a.download="bereshit-shifts-"+state.weekStart+".csv";a.click();URL.revokeObjectURL(url);
+  a.href=url;a.download="bereshit-weekly-hours-"+state.weekStart+".csv";a.click();URL.revokeObjectURL(url);
 }
 async function downloadMonthCsv(){
   const month=state.weekStart.slice(0,7),parts=month.split("-").map(Number);
@@ -293,7 +293,7 @@ function renderWorkerSchedule(data){
   $("workerWeekLabel").textContent=niceDate(state.workerWeekStart,{day:"numeric",month:"short"})+" - "+niceDate(addDays(state.workerWeekStart,6),{day:"numeric",month:"short"});
   $("workerSchedule").innerHTML=days.map(date=>{
     const rows=data.shifts.filter(a=>a.shift_date===date);
-    return '<article class="worker-day"><div class="worker-day-title"><strong>'+esc(DAY_LABEL[parseDate(date).getDay()])+'</strong><span>'+esc(niceDate(date,{day:"numeric",month:"long"}))+'</span></div>'+(rows.length?rows.map(a=>'<div class="worker-shift"><strong>'+esc(a.branch_name)+' · '+esc(SLOT_LABEL[a.slot]||a.slot)+'</strong><bdi dir="ltr">'+esc(a.start_time)+' - '+esc(a.end_time)+'</bdi>'+(a.notes?'<small>'+esc(a.notes)+'</small>':"")+'</div>').join(""):'<div class="empty-day">אין משמרת מתוכננת</div>');
+    return '<article class="worker-day"><div class="worker-day-title"><strong>'+esc(DAY_LABEL[parseDate(date).getDay()])+'</strong><span>'+esc(niceDate(date,{day:"numeric",month:"long"}))+'</span></div>'+(rows.length?rows.map(a=>'<div class="worker-shift"><strong>'+esc(a.branch_name)+' · '+esc(SLOT_LABEL[a.slot]||a.slot)+'</strong>'+(a.slot==="off"?'<span>יום חופש</span>':'<bdi dir="ltr">'+esc(a.start_time)+' - '+esc(a.end_time)+'</bdi>')+(a.notes?'<small>'+esc(a.notes)+'</small>':"")+'</div>').join(""):'<div class="empty-day">אין משמרת מתוכננת</div>');
   }).join("");
   $("workerAvailabilityDays").innerHTML=days.map(date=>'<label class="day-check"><input type="checkbox" value="'+date+'" '+(data.availability.some(a=>a.available_date===date)?"checked":"")+'><span>'+esc(DAY_LABEL[parseDate(date).getDay()].replace("יום ",""))+'<small>'+esc(niceDate(date,{day:"numeric",month:"numeric"}))+'</small></span></label>').join("");
   const c=data.confirmation;
