@@ -16,7 +16,7 @@ const api=body=>request("/api/shifts",body);
 const auth=body=>request("/api/auth",body);
 function showOnly(id){["authShell","passwordShell","appShell","workerShell"].forEach(x=>$(x).hidden=x!==id)}
 function setError(id,text){$(id).textContent=text||""}
-function fillBranches(){const owner=state.user?.role==="owner";const current=state.branch;let html=owner?'<option value="">כל הסניפים</option>':"";html+=state.branches.map(b=>'<option value="'+esc(b.id)+'">'+esc(b.name)+'</option>').join("");$("branchSelect").innerHTML=html;if(current===""&&owner)$("branchSelect").value="";else $("branchSelect").value=current||state.branches[0]?.id||""}
+function fillBranches(){const owner=state.user?.role==="owner";const current=state.branch;let html='<option value="">'+(owner?"כל הסניפים":"כל הסניפים שלי")+'</option>';html+=state.branches.map(b=>'<option value="'+esc(b.id)+'">'+esc(b.name)+'</option>').join("");$("branchSelect").innerHTML=html;$("branchSelect").value=current||""}
 function selectedBranchIds(){return state.branch? [state.branch] : state.branches.map(b=>b.id)}
 function currentBranch(){return state.branches.find(b=>b.id===state.branch)||state.branches[0]||null}
 function shiftDateRange(){return {from:addDays(state.weekStart,-13),to:addDays(state.weekStart,6)}}
@@ -41,7 +41,7 @@ function renderApp(){
   $("weekDate").value=state.weekStart;
   $("managerPanel").hidden=state.user.role!=="owner";
   const all=state.user.role==="owner";
-  $("branchSelect").disabled=!all;
+  $("branchSelect").disabled=state.branches.length<=1;
   $("copyWeekBtn").disabled=!state.branch;
   renderBranchChoices();renderEmployees();renderEmployeeSelects();renderSchedule();renderWarnings();renderConfirmations();renderAudit();
   if(all)loadManagers().catch(()=>{});
@@ -178,8 +178,8 @@ async function revokeEmployeeLink(id){
 function employeeMessage(){return "שלום "+(state.currentEmployee?.name||"")+", זה הקישור האישי שלך לצפייה במשמרות ולאישור הסידור: "+(state.currentLink?.url||"")}
 async function markEmployeeSent(){
   const week=state.weekStart,branches=state.currentEmployee?.branches||[];
-  const b=state.branch||branches[0]?.id;
-  if(b)try{await api({action:"markSent",employeeId:state.currentEmployee.id,weekStart:week,branchId:b})}catch{}
+  const b=branches.some(x=>x.id===state.branch)?state.branch:(branches[0]?.id);
+  if(b)try{await api({action:"markSent",employeeId:state.currentEmployee.id,weekStart:week,branchId:b});const old=state.confirmations.find(x=>x.employee_id===state.currentEmployee.id&&x.week_start===week);if(old)old.status=old.status==="confirmed"?"confirmed":"sent";else state.confirmations.push({employee_id:state.currentEmployee.id,employee_name:state.currentEmployee.name,week_start:week,status:"sent",note:""});renderConfirmations()}catch{}
 }
 function attachEvents(){
   $("loginForm").onsubmit=async e=>{e.preventDefault();setError("loginError","");try{const d=await auth({action:"login",email:$("loginEmail").value,password:$("loginPassword").value});state.user=d.user;await afterLogin()}catch(x){setError("loginError",x.message)}};
@@ -200,7 +200,7 @@ function attachEvents(){
   $("closeLinkBtn").onclick=()=>$("linkModal").hidden=true;
   $("copyLinkBtn").onclick=async()=>{try{await navigator.clipboard.writeText($("employeeLinkUrl").value);alert("הקישור הועתק.")}catch{ $("employeeLinkUrl").select();document.execCommand("copy");alert("הקישור הועתק.")}};
   $("sendWhatsAppBtn").onclick=async()=>{await markEmployeeSent();const phone=state.currentEmployee?.phone||"";const href=phone?"https://wa.me/"+phone+"?text="+encodeURIComponent(employeeMessage()):"https://wa.me/?text="+encodeURIComponent(employeeMessage());window.open(href,"_blank","noopener")};
-  $("sendSmsBtn").onclick=async()=>{await markEmployeeSent();const phone=state.currentEmployee?.phone||"";if(!phone){alert("לא הוגדר לעובד מספר טלפון.");return}location.href="sms:+ "+phone+"?&body="+encodeURIComponent(employeeMessage())};
+  $("sendSmsBtn").onclick=async()=>{await markEmployeeSent();const phone=state.currentEmployee?.phone||"";if(!phone){alert("לא הוגדר לעובד מספר טלפון.");return}location.href="sms:+"+phone+"?&body="+encodeURIComponent(employeeMessage())};
   $("dayNoteForm").onsubmit=async e=>{e.preventDefault();setError("noteError","");const b=currentBranch();if(!b){setError("noteError","בחר סניף מסוים כדי לשמור הערה.");return}try{await api({action:"setDayNote",branchId:b.id,date:$("noteDate").value,text:$("noteText").value});$("noteText").value="";await loadData()}catch(x){setError("noteError",x.message)}};
   $("copyWeekBtn").onclick=async()=>{const b=currentBranch();if(!b){alert("בחר סניף מסוים כדי להעתיק שבוע קודם.");return}if(!confirm("להעתיק את השיבוצים מהשבוע הקודם? ימולאו רק משבצות ריקות."))return;try{const d=await api({action:"copyPreviousWeek",branchId:b.id,weekStart:state.weekStart});alert("הועתקו "+d.copied+" משמרות. "+d.skipped+" דולגו כי כבר קיים שיבוץ.");await loadData()}catch(x){alert(x.message)}};
   $("undoBtn").onclick=async()=>{const b=currentBranch();if(!b){alert("בחר סניף מסוים.");return}if(!confirm("לבטל את שינוי השיבוץ האחרון בסניף?"))return;try{await api({action:"undoLast",branchId:b.id});await loadData()}catch(x){alert(x.message)}};
