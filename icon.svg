@@ -1,18 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
 <defs>
- <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffb8d5"/><stop offset=".55" stop-color="#f47caf"/><stop offset="1" stop-color="#e95c99"/></linearGradient>
- <radialGradient id="face" cx=".35" cy=".25" r=".8"><stop stop-color="#fff"/><stop offset="1" stop-color="#ffeaf3"/></radialGradient>
- <linearGradient id="bow" x2="0" y2="1"><stop stop-color="#ffacd0"/><stop offset="1" stop-color="#e95b9c"/></linearGradient>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2b2520"/><stop offset="1" stop-color="#100e0d"/></linearGradient>
+  <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f2dfae"/><stop offset="1" stop-color="#bd9147"/></linearGradient>
+  <radialGradient id="glow"><stop stop-color="#6b4c2d" stop-opacity=".55"/><stop offset="1" stop-color="#2b2520" stop-opacity="0"/></radialGradient>
 </defs>
 <rect width="512" height="512" rx="112" fill="url(#bg)"/>
-<path d="M82 140c-29-34-78-8-61 31 9 20 39 41 61 52 22-11 52-32 61-52 17-39-32-65-61-31zM164 72c-21-25-57-6-45 23 7 15 28 30 45 38 17-8 38-23 45-38 12-29-24-48-45-23z" fill="#fff" opacity=".95"/>
-<circle cx="258" cy="270" r="181" fill="url(#face)" stroke="#fff" stroke-width="15"/>
-<path d="M153 250q27-40 60 0M305 250q27-40 60 0" fill="none" stroke="#71334d" stroke-width="17" stroke-linecap="round"/>
-<ellipse cx="159" cy="307" rx="34" ry="24" fill="#f59abd"/><ellipse cx="357" cy="307" rx="34" ry="24" fill="#f59abd"/>
-<path d="M220 329q38 48 76 0" fill="none" stroke="#9a3f65" stroke-width="17" stroke-linecap="round"/>
-<path d="M329 91c-42-70-114-28-83 26 14 24 48 43 83 58 35-15 69-34 83-58 31-54-41-96-83-26z" fill="url(#bow)" stroke="#ffd8e8" stroke-width="7"/>
-<ellipse cx="329" cy="145" rx="24" ry="31" fill="#f17eae"/>
-<path d="M82 359l24-31q17-22 34 0l15 20 39 106q7 19-12 27l-99 34q-19 7-27-12l-29-83q-6-18 7-34z" fill="#fff4f8" stroke="#fff" stroke-width="8"/>
-<path d="M82 359l24-31q17-22 34 0l15 20-97 36z" fill="#f48ab7" stroke="#fff" stroke-width="7"/>
-<path d="M92 431c-13-17-39-6-30 14 5 11 19 21 30 27 11-6 25-16 30-27 9-20-17-31-30-14z" fill="#ef78aa"/>
+<circle cx="256" cy="235" r="200" fill="url(#glow)"/>
+<rect x="41" y="41" width="430" height="430" rx="94" fill="none" stroke="url(#gold)" stroke-width="5"/>
+<path d="M160 132h192M160 346h192" stroke="url(#gold)" stroke-width="5" stroke-linecap="round" opacity=".7"/>
+<text x="256" y="305" text-anchor="middle" font-family="Arial, sans-serif" font-size="220" font-weight="800" fill="url(#gold)">ב</text>
+<text x="256" y="400" text-anchor="middle" font-family="Arial, sans-serif" font-size="31" font-weight="700" letter-spacing="8" fill="#f1dfb7">BERESHIT</text>
 </svg>
