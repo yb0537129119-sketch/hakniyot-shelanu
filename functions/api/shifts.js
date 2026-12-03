@@ -344,6 +344,7 @@ export async function onRequestPost({request,env}) {
  } catch(e) {
    const msg=String(e?.message||"שגיאת שרת");
    if(msg.includes("UNIQUE constraint failed: assignments.employee_id"))return fail("העובד כבר שובץ לאותה משמרת באותו יום בסניף אחר. השיבוץ הקיים נשמר.",409);
+   if(msg.includes("employee_day_off_conflict"))return fail("העובד מסומן בחופש בתאריך הזה. השיבוץ לא נשמר.",409);
    return fail(msg,e.status||500);
  }
 }
