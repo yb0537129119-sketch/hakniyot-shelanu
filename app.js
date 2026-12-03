@@ -145,7 +145,7 @@ function renderAudit(){
     const dt=a.created_at?new Date(a.created_at.replace(" ","T")+"Z").toLocaleString("he-IL"):"";
     const actor=a.actor_type==="employee"?"עובד":"מנהל";
     const label=a.action==="assignment.create"?"נוספה משמרת":a.action==="assignment.update"?"עודכנה משמרת":a.action==="assignment.delete"?"נמחקה משמרת":a.action==="assignment.copy"?"הועתקה משמרת":a.action==="employee.create"?"נוסף עובד":a.action==="confirmation.confirmed"?"עובד אישר":a.action==="confirmation.constraint"?"נרשם אילוץ":a.action==="assignment.undo"?"בוטל שינוי":a.action;
-    return '<div class="audit-row"><span class="audit-dot"></span><div><strong>'+esc(label)+'</strong><small>'+actor+' · '+esc(dt)+'</small></div></div>';
+    return '<div class="audit-row"><span class="audit-dot"></span><div><strong>'+esc(label)+'</strong><small>'+esc(a.actor_name||actor)+' · '+esc(dt)+'</small></div></div>';
   }).join(""):'<div class="empty-state">אין עדיין שינויים מתועדים.</div>';
 }
 async function loadManagers(){
