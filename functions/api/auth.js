@@ -26,8 +26,9 @@ export async function onRequestPost({request,env}) {
       if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>190) return fail("כתובת האימייל אינה תקינה.");
       if(password.length<12) return fail("הסיסמה חייבת להכיל לפחות 12 תווים.");
       const id=randomId();
-      await db.prepare("INSERT INTO users(id,name,email,role,password_hash,must_change_password) VALUES(?,?,?,'owner',?,0)")
+      const created=await db.prepare("INSERT INTO users(id,name,email,role,password_hash,must_change_password) SELECT ?,?,?, 'owner', ?,0 WHERE NOT EXISTS (SELECT 1 FROM users)")
         .bind(id,name,email,await hashPassword(password)).run();
+      if(!created.meta?.changes) return fail("חשבון כבר הוגדר. יש להתחבר.",409);
       await audit(db,"user",id,null,"setup","user",id,null,{id,name,email,role:"owner"});
       const token=await createSession(db,id);
       return json({ok:true,user:{id,name,email,role:"owner",branchIds:[]}},200,{"Set-Cookie":sessionCookie(token)});
