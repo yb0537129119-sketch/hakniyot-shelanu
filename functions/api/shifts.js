@@ -45,7 +45,8 @@ async function employeeAction(db,d,request) {
   }
   if(action==="employeeAvailability") {
     const dates=Array.isArray(d.dates)?[...new Set(d.dates.map(String))]:[];
-    if(!dates.length||dates.length>31||dates.some(x=>!validDate(x))) return fail("יש לבחור בין יום אחד ל-31 ימים תקינים.");
+    const clearDates=Array.isArray(d.clearDates)?[...new Set(d.clearDates.map(String))]:[];
+    if(dates.length+clearDates.length>31||[...dates,...clearDates].some(x=>!validDate(x))||(!dates.length&&!clearDates.length)) return fail("יש לבחור ימים תקינים לשינוי הזמינות.");
     const reason=String(d.reason||"").trim().slice(0,250);
     for(const date of dates) {
       const old=await db.prepare("SELECT * FROM availability WHERE employee_id=? AND available_date=?").bind(worker.id,date).first();
@@ -54,6 +55,10 @@ async function employeeAction(db,d,request) {
         .bind(id,worker.id,date,reason,worker.id).run();
       const after=await db.prepare("SELECT * FROM availability WHERE employee_id=? AND available_date=?").bind(worker.id,date).first();
       await audit(db,"employee",worker.id,null,"availability.set","availability",id,old,after);
+    }
+    for(const date of clearDates) {
+      const old=await db.prepare("SELECT * FROM availability WHERE employee_id=? AND available_date=?").bind(worker.id,date).first();
+      if(old){await db.prepare("DELETE FROM availability WHERE employee_id=? AND available_date=?").bind(worker.id,date).run();await audit(db,"employee",worker.id,null,"availability.clear","availability",old.id,old,null)}
     }
     return json({ok:true});
   }
