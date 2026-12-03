@@ -1,1 +1,237 @@
-<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#171411"><link rel="manifest" href="/manifest.json"><link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="/style.css?v=shifts1"><title>בראשית | מערכת משמרות</title></head><body><header class="topbar"><div class="brand"><div class="brand-mark">ב</div><div><h1>בראשית</h1><p>מערכת ניהול משמרות</p></div></div><button id="themeBtn" class="theme-btn">☾</button></header><main><section class="welcome-row"><div><span class="eyebrow">ניהול כוח אדם</span><h2>סידור עבודה שבועי</h2></div><span class="count-pill" id="shiftCount">0 משמרות</span></section><section class="next-card"><div class="next-top"><span>🏢 רשת קליית בראשית</span><span class="status-pill">מערכת מרכזית</span></div><div class="next-time">כל הסניפים במקום אחד</div><div class="countdown">ניהול עובדים, שיבוצים ומשמרות</div></section><section class="panel controls"><div class="field"><label for="branchSelect">בחירת סניף</label><select id="branchSelect"></select></div><div class="field"><label for="weekDate">שבוע החל מתאריך</label><input id="weekDate" type="date"></div><div class="actions"><button id="refreshBtn" class="outline-btn">רענון נתונים</button><button id="allBranchesBtn" class="outline-btn">כל הסניפים</button></div></section><section class="panel"><div class="section-heading"><div><span class="eyebrow">שיבוץ חדש</span><h3>הוספת משמרת</h3></div><span class="add-icon">＋</span></div><form id="shiftForm"><div class="field"><label for="employee">שם העובד</label><input id="employee" required placeholder="שם העובד"></div><div class="field"><label for="shiftDate">תאריך</label><input id="shiftDate" type="date" required></div><div class="field"><label>סוג משמרת</label><div class="type-options"><button type="button" class="type-option active" data-shift="בוקר">בוקר</button><button type="button" class="type-option" data-shift="ערב">ערב</button><button type="button" class="type-option" data-shift="ערב מאוחר">ערב מאוחר</button></div></div><div class="time-grid"><div class="field"><label for="startTime">משעה</label><input id="startTime" type="time" required value="07:00"></div><div class="field"><label for="endTime">עד שעה</label><input id="endTime" type="time" required value="15:00"></div></div><div class="field"><label for="shiftNotes">הערות</label><input id="shiftNotes" maxlength="300" placeholder="לא חובה"></div><button class="primary full" type="submit">שמירת המשמרת</button></form></section><section class="panel"><div class="section-heading"><div><span class="eyebrow">ניהול צוות</span><h3>הוספת עובד לסניף</h3></div><span class="last-icon">👥</span></div><form id="staffForm"><div class="field"><label for="staffName">שם העובד</label><input id="staffName" required placeholder="שם מלא"></div><div class="field"><label for="staffRole">תפקיד</label><select id="staffRole"><option>עובד</option><option>מנהל סניף</option><option>מנהל אזור</option></select></div><button class="outline-btn full" type="submit">הוספת עובד</button></form><div id="staffList" class="staff-list"></div></section><section class="history-section"><div class="history-title"><div><span class="eyebrow">תכנון שבועי</span><h3 id="scheduleTitle">המשמרות בסניף</h3></div></div><div id="schedule" class="schedule"><div class="empty-history">טוען נתונים…</div></div></section><p class="footer-note">מערכת משמרות פנימית | קליית בראשית</p></main><script src="/app.js?v=shifts1"></script></body></html>
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#181512">
+  <meta name="referrer" content="no-referrer">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css?v=pilot-1">
+  <title>בראשית | מערכת משמרות</title>
+</head>
+<body>
+  <div class="ambient ambient-one"></div><div class="ambient ambient-two"></div>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="בראשית - מסך ראשי">
+      <div class="brand-mark">ב</div>
+      <div><strong>בראשית</strong><span>COFFEE CHAMPIONS</span></div>
+    </a>
+    <div class="top-actions">
+      <span id="userChip" class="user-chip" hidden></span>
+      <button id="logoutBtn" class="btn btn-ghost" hidden>יציאה</button>
+    </div>
+  </header>
+
+  <main>
+    <section id="authShell" class="auth-shell">
+      <div class="auth-brandline"><span class="gold-line"></span><span>WORKFORCE MANAGEMENT</span><span class="gold-line"></span></div>
+      <div class="auth-card">
+        <div class="auth-emblem">ב</div>
+        <p class="kicker">קליית בראשית</p>
+        <h1 id="authTitle">כניסה למערכת</h1>
+        <p id="authSub" class="muted">מערכת ניהול המשמרות של הרשת</p>
+        <form id="loginForm" class="form-stack">
+          <label>אימייל מנהל<input id="loginEmail" type="email" autocomplete="username" required placeholder="name@example.com"></label>
+          <label>סיסמה<input id="loginPassword" type="password" autocomplete="current-password" required placeholder="סיסמה"></label>
+          <button class="btn btn-primary full" type="submit">כניסה מאובטחת <span>←</span></button>
+          <p id="loginError" class="form-error" role="alert"></p>
+        </form>
+        <form id="setupForm" class="form-stack" hidden>
+          <div class="setup-note"><strong>הקמה ראשונית</strong><span>יוצרים כאן את חשבון בעל הרשת. נדרש קוד הקמה סודי שהוגדר ב-Cloudflare.</span></div>
+          <label>קוד הקמה סודי<input id="setupSecret" type="password" autocomplete="off" required></label>
+          <label>שם בעל הרשת<input id="ownerName" required maxlength="80" placeholder="שם מלא"></label>
+          <label>אימייל<input id="ownerEmail" type="email" required autocomplete="email" placeholder="name@example.com"></label>
+          <label>סיסמה (לפחות 12 תווים)<input id="ownerPassword" type="password" required minlength="12" autocomplete="new-password"></label>
+          <button class="btn btn-primary full" type="submit">יצירת חשבון בעלים</button>
+          <p id="setupError" class="form-error" role="alert"></p>
+        </form>
+      </div>
+      <p class="auth-foot">גישה מאובטחת למנהלי קליית בראשית</p>
+    </section>
+
+    <section id="passwordShell" class="auth-shell" hidden>
+      <div class="auth-card">
+        <div class="auth-emblem">ב</div><p class="kicker">אבטחת חשבון</p>
+        <h1>החלפת סיסמת התחלה</h1>
+        <p class="muted">לפני שממשיכים, יש לבחור סיסמה אישית חדשה באורך 12 תווים לפחות.</p>
+        <form id="changePasswordForm" class="form-stack">
+          <label>סיסמת התחלה<input id="currentPassword" type="password" required autocomplete="current-password"></label>
+          <label>סיסמה חדשה<input id="newPassword" type="password" required minlength="12" autocomplete="new-password"></label>
+          <label>אימות סיסמה חדשה<input id="confirmPassword" type="password" required minlength="12" autocomplete="new-password"></label>
+          <button class="btn btn-primary full" type="submit">שמירת סיסמה חדשה</button>
+          <p id="passwordError" class="form-error" role="alert"></p>
+        </form>
+      </div>
+    </section>
+
+    <section id="appShell" hidden>
+      <section class="hero">
+        <div class="hero-copy">
+          <p class="kicker">ניהול כוח אדם · PILOT</p>
+          <h1>סידור העבודה <em>של בראשית</em></h1>
+          <p>תכנון שבועי מסודר, שקוף ומעודכן - לכל סניף בנפרד.</p>
+        </div>
+        <div class="hero-seal"><span>BC</span><small>CREW<br>PLANNER</small></div>
+      </section>
+
+      <section class="toolbar panel">
+        <div class="toolbar-main">
+          <label class="control-label">סניף
+            <select id="branchSelect"></select>
+          </label>
+          <label class="control-label">שבוע שמתחיל ביום ראשון
+            <input id="weekDate" type="date">
+          </label>
+        </div>
+        <div class="toolbar-buttons">
+          <button id="refreshBtn" class="btn btn-soft">⟳ רענון</button>
+          <button id="copyWeekBtn" class="btn btn-soft">העתק שבוע קודם</button>
+        </div>
+      </section>
+
+      <section class="metric-grid">
+        <article class="metric-card"><span>משמרות בשבוע</span><strong id="metricShifts">0</strong><small>בשבוע הנבחר</small></article>
+        <article class="metric-card"><span>עובדים משובצים</span><strong id="metricPeople">0</strong><small>עובדים שונים</small></article>
+        <article class="metric-card"><span>סה״כ שעות</span><strong id="metricHours">0</strong><small>שעות מתוכננות</small></article>
+        <article class="metric-card metric-alert"><span>התראות פתוחות</span><strong id="metricAlerts">0</strong><small>דורש תשומת לב</small></article>
+      </section>
+
+      <section class="content-grid">
+        <div class="main-column">
+          <section class="panel schedule-panel">
+            <div class="panel-heading">
+              <div><p class="kicker">WEEKLY SCHEDULE</p><h2>לוח משמרות שבועי</h2></div>
+              <div class="heading-actions"><button id="undoBtn" class="btn btn-ghost">↶ ביטול שינוי אחרון</button><button id="printBtn" class="btn btn-ghost">ייצוא PDF</button></div>
+            </div>
+            <div id="schedule" class="schedule-grid"><div class="loading">טוען סידור...</div></div>
+            <div class="schedule-legend"><span><i class="dot morning"></i>בוקר</span><span><i class="dot evening"></i>ערב</span><span><i class="dot late"></i>ערב מאוחר</span><span><i class="dot off"></i>חופש</span></div>
+          </section>
+          <section class="panel">
+            <div class="panel-heading"><div><p class="kicker">WEEKLY CHECK</p><h2>התראות ובקרת שיבוץ</h2></div></div>
+            <div id="alertsList" class="alerts-list"><div class="empty-state">אין נתונים עדיין.</div></div>
+          </section>
+          <section class="panel">
+            <div class="panel-heading"><div><p class="kicker">EMPLOYEE RESPONSE</p><h2>אישורי עובדים ואילוצים</h2></div></div>
+            <div id="confirmationsList" class="confirmations-list"><div class="empty-state">טוען אישורים...</div></div>
+          </section>
+        </div>
+
+        <aside class="side-column">
+          <section class="panel">
+            <div class="panel-heading"><div><p class="kicker">NEW ASSIGNMENT</p><h2>הוספת משמרת</h2></div><span class="panel-icon">＋</span></div>
+            <form id="assignmentForm" class="form-stack compact">
+              <label>עובד<select id="assignmentEmployee" required></select></label>
+              <label>תאריך<input id="assignmentDate" type="date" required></label>
+              <label>סוג משמרת<select id="assignmentSlot"><option value="morning">בוקר</option><option value="evening">ערב</option><option value="late">ערב מאוחר</option><option value="off">חופש - יום מלא</option></select></label>
+              <div id="assignmentTimes" class="time-pair">
+                <label>התחלה<input id="assignmentStart" type="time" value="09:00"></label>
+                <label>סיום<input id="assignmentEnd" type="time" value="17:00"></label>
+              </div>
+              <label>הערה<input id="assignmentNotes" maxlength="500" placeholder="לא חובה"></label>
+              <button class="btn btn-primary full" type="submit">שמירת משמרת</button>
+              <p id="assignmentError" class="form-error" role="alert"></p>
+            </form>
+          </section>
+
+          <section class="panel">
+            <div class="panel-heading"><div><p class="kicker">TEAM DIRECTORY</p><h2>עובדים</h2></div><span class="panel-icon">♙</span></div>
+            <form id="employeeForm" class="form-stack compact">
+              <label>שם העובד<input id="employeeName" required maxlength="100" placeholder="שם מלא"></label>
+              <label>טלפון נייד<input id="employeePhone" inputmode="tel" placeholder="05X-XXXXXXX"></label>
+              <div id="employeeBranchChoices" class="branch-choices"></div>
+              <button class="btn btn-soft full" type="submit">＋ הוספת עובד</button>
+              <p id="employeeError" class="form-error" role="alert"></p>
+            </form>
+            <div id="employeeList" class="employee-list"></div>
+          </section>
+
+          <section id="managerPanel" class="panel" hidden>
+            <div class="panel-heading"><div><p class="kicker">ACCESS CONTROL</p><h2>מנהלי סניפים</h2></div><span class="panel-icon">♧</span></div>
+            <form id="managerForm" class="form-stack compact">
+              <label>שם מנהל<input id="managerName" required maxlength="80"></label>
+              <label>אימייל כניסה<input id="managerEmail" type="email" required></label>
+              <label>סיסמת התחלה (12 תווים לפחות)<input id="managerPassword" type="password" minlength="12" required></label>
+              <div id="managerBranchChoices" class="branch-choices"></div>
+              <button class="btn btn-primary full" type="submit">יצירת חשבון מנהל</button>
+              <p class="muted tiny">המנהל יתבקש להחליף את הסיסמה בכניסה הראשונה.</p>
+              <p id="managerError" class="form-error" role="alert"></p>
+            </form>
+            <div id="managerList" class="manager-list"></div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-heading"><div><p class="kicker">DAY NOTE</p><h2>הערה ליום</h2></div></div>
+            <form id="dayNoteForm" class="form-stack compact">
+              <label>תאריך<input id="noteDate" type="date" required></label>
+              <label>הערה<textarea id="noteText" rows="3" maxlength="1000" placeholder="חג, אירוע, שינוי מיוחד..."></textarea></label>
+              <button class="btn btn-soft full" type="submit">שמירת הערה</button>
+              <p id="noteError" class="form-error"></p>
+            </form>
+          </section>
+
+          <section class="panel export-panel">
+            <div class="panel-heading"><div><p class="kicker">REPORTS</p><h2>ייצוא ושיתוף</h2></div></div>
+            <button id="csvBtn" class="btn btn-soft full">הורדת דוח שעות CSV</button>
+            <button id="whatsappTextBtn" class="btn btn-soft full">העתקת סידור לוואטסאפ</button>
+            <p class="muted tiny">קובץ CSV נשמר עם BOM לעברית באקסל. PDF נוצר דרך חלון ההדפסה של המכשיר.</p>
+          </section>
+          <section class="panel">
+            <div class="panel-heading"><div><p class="kicker">AUDIT TRAIL</p><h2>היסטוריית שינויים</h2></div></div>
+            <div id="auditList" class="audit-list"></div>
+          </section>
+        </aside>
+      </section>
+      <p class="app-footer">בראשית · מערכת ניהול משמרות · הפיילוט: ביתר עילית A ו-B</p>
+    </section>
+
+    <section id="workerShell" hidden>
+      <div class="worker-card panel">
+        <div class="worker-brand"><div class="auth-emblem">ב</div><p class="kicker">קישור אישי מאובטח</p><h1>הסידור שלי</h1><p id="workerName" class="muted">טוען...</p></div>
+        <div class="worker-weekbar"><button id="workerPrevWeek" class="btn btn-ghost">שבוע קודם</button><strong id="workerWeekLabel"></strong><button id="workerNextWeek" class="btn btn-ghost">שבוע הבא</button></div>
+        <div id="workerSchedule" class="worker-schedule"></div>
+        <section class="worker-response">
+          <h2>אישור סידור</h2>
+          <button id="workerConfirmBtn" class="btn btn-primary full">✓ אני מאשר/ת את הסידור</button>
+          <div class="constraint-box">
+            <h3>יש לי אילוץ / יום שבו איני זמין</h3>
+            <p class="muted tiny">סמן את הימים שאינך יכול לעבוד וכתוב הערה קצרה.</p>
+            <div id="workerAvailabilityDays" class="availability-days"></div>
+            <textarea id="workerConstraintNote" rows="3" maxlength="500" placeholder="פירוט האילוץ (לא חובה)"></textarea>
+            <button id="workerConstraintBtn" class="btn btn-soft full">שליחת אילוץ למנהל</button>
+          </div>
+          <p id="workerFeedback" class="form-feedback" role="status"></p>
+        </section>
+      </div>
+      <p class="app-footer">קליית בראשית · קישור אישי לעובד</p>
+    </section>
+  </main>
+
+  <div id="editModal" class="modal-backdrop" hidden>
+    <section class="modal-card panel" role="dialog" aria-modal="true" aria-labelledby="editTitle">
+      <div class="panel-heading"><div><p class="kicker">EDIT ASSIGNMENT</p><h2 id="editTitle">עריכת משמרת</h2></div><button id="closeEditBtn" class="btn btn-ghost">✕</button></div>
+      <form id="editForm" class="form-stack compact">
+        <input id="editId" type="hidden"><input id="editVersion" type="hidden">
+        <label>עובד<select id="editEmployee" required></select></label>
+        <label>תאריך<input id="editDate" type="date" required></label>
+        <label>סוג משמרת<select id="editSlot"><option value="morning">בוקר</option><option value="evening">ערב</option><option value="late">ערב מאוחר</option><option value="off">חופש - יום מלא</option></select></label>
+        <div id="editTimes" class="time-pair"><label>התחלה<input id="editStart" type="time"></label><label>סיום<input id="editEnd" type="time"></label></div>
+        <label>הערה<input id="editNotes" maxlength="500"></label>
+        <button class="btn btn-primary full" type="submit">שמירת שינויים</button><p id="editError" class="form-error"></p>
+      </form>
+    </section>
+  </div>
+
+  <div id="linkModal" class="modal-backdrop" hidden>
+    <section class="modal-card panel" role="dialog" aria-modal="true" aria-labelledby="linkTitle">
+      <div class="panel-heading"><div><p class="kicker">PRIVATE EMPLOYEE LINK</p><h2 id="linkTitle">קישור אישי לעובד</h2></div><button id="closeLinkBtn" class="btn btn-ghost">✕</button></div>
+      <p id="linkEmployeeName" class="muted"></p><input id="employeeLinkUrl" readonly>
+      <button id="copyLinkBtn" class="btn btn-soft full">העתקת קישור</button>
+      <div class="two-buttons"><button id="sendWhatsAppBtn" class="btn btn-primary">שליחה בוואטסאפ</button><button id="sendSmsBtn" class="btn btn-soft">שליחה ב-SMS</button></div>
+      <p class="tiny muted">הקישור מאפשר צפייה ואישור של המשמרות בלבד. אפשר לבטל אותו בכל רגע מרשימת העובדים.</p>
+    </section>
+  </div>
+
+  <script src="/app.js?v=pilot-1"></script>
+</body>
+</html>
