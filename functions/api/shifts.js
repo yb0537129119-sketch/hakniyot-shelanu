@@ -1,4 +1,307 @@
-const BRANCHES=["ביתר עילית A","ביתר עילית B","בית שמש רמה א׳","בית שמש רמה ד׳","בית שמש נעימי","צפת","תל אביב","קריית ספר","מודיעין","אשדוד רובע ג׳","אשדוד רובע ז׳","בני ברק","פתח תקווה","רחובות"];
-async function db(e){if(!e.DB)throw Error("Missing D1 binding: DB");await e.DB.prepare("CREATE TABLE IF NOT EXISTS work_shifts (id TEXT PRIMARY KEY,branch TEXT NOT NULL,employee TEXT NOT NULL,shift_date TEXT NOT NULL,shift_type TEXT NOT NULL,start_time TEXT NOT NULL,end_time TEXT NOT NULL,notes TEXT,created_at TEXT DEFAULT CURRENT_TIMESTAMP)").run();await e.DB.prepare("CREATE TABLE IF NOT EXISTS work_staff (id TEXT PRIMARY KEY,branch TEXT NOT NULL,name TEXT NOT NULL,role TEXT NOT NULL DEFAULT 'עובד',active INTEGER NOT NULL DEFAULT 1,created_at TEXT DEFAULT CURRENT_TIMESTAMP)").run();return e.DB}
-const json=(v,s=200)=>new Response(JSON.stringify(v),{status:s,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store"}});
-export async function onRequestPost({request,env}){try{const d=await request.json(),x=await db(env);if(d.action==="load"){const from=d.from||"2000-01-01",to=d.to||"2100-01-01",b=d.branch||"",s=b?await x.prepare("SELECT * FROM work_shifts WHERE branch=? AND shift_date BETWEEN ? AND ? ORDER BY shift_date,start_time").bind(b,from,to).all():await x.prepare("SELECT * FROM work_shifts WHERE shift_date BETWEEN ? AND ? ORDER BY shift_date,start_time").bind(from,to).all(),t=b?await x.prepare("SELECT * FROM work_staff WHERE branch=? AND active=1 ORDER BY name").bind(b).all():await x.prepare("SELECT * FROM work_staff WHERE active=1 ORDER BY branch,name").all();return json({branches:BRANCHES,shifts:s.results||[],staff:t.results||[]})}if(d.action==="addShift"){const id=crypto.randomUUID();await x.prepare("INSERT INTO work_shifts(id,branch,employee,shift_date,shift_type,start_time,end_time,notes) VALUES(?,?,?,?,?,?,?,?)").bind(id,d.branch,d.employee,d.shiftDate,d.shiftType,d.startTime,d.endTime,d.notes||"").run();return json({ok:true,id})}if(d.action==="deleteShift"){await x.prepare("DELETE FROM work_shifts WHERE id=?").bind(d.id).run();return json({ok:true})}if(d.action==="addStaff"){const id=crypto.randomUUID();await x.prepare("INSERT INTO work_staff(id,branch,name,role) VALUES(?,?,?,?)").bind(id,d.branch,d.name,d.role||"עובד").run();return json({ok:true,id})}if(d.action==="deleteStaff"){await x.prepare("UPDATE work_staff SET active=0 WHERE id=?").bind(d.id).run();return json({ok:true})}return json({error:"פעולה לא מוכרת"},400)}catch(e){return json({error:e.message||"שגיאת שרת"},500)}}
+import {
+  ensureSchema,json,fail,randomId,randomToken,sha256,getSession,checkSameOrigin,audit,
+  normalizePhone,validDate,validTime,minutes,canAccessBranch,assertEmployeeBranch,isOwner
+} from "../_lib/core.js";
+
+async function employeeFromToken(db,token) {
+  if(!token||String(token).length<30) return null;
+  const hash=await sha256(String(token));
+  return db.prepare("SELECT e.id,e.name,e.phone,l.id AS link_id FROM employee_links l JOIN employees e ON e.id=l.employee_id WHERE l.token_hash=? AND l.revoked_at IS NULL AND e.active=1").bind(hash).first();
+}
+function checkDateRange(from,to) {
+  if(!validDate(from)||!validDate(to)||from>to) return false;
+  const span=(Date.parse(to+"T12:00:00Z")-Date.parse(from+"T12:00:00Z"))/86400000;
+  return span<=90;
+}
+async function needBranch(user,branchId) {
+  if(!branchId||!canAccessBranch(user,branchId)) throw Object.assign(new Error("אין לך הרשאה לסניף שנבחר."),{status:403});
+  const b=await user.db.prepare("SELECT id FROM branches WHERE id=? AND active=1").bind(branchId).first();
+  if(!b) throw Object.assign(new Error("הסניף אינו פעיל או לא קיים."),{status:404});
+}
+async function employeeAction(db,d,request) {
+  const worker=await employeeFromToken(db,d.token);
+  if(!worker) return fail("הקישור אינו תקף או שבוטל. בקש מהמנהל קישור חדש.",401);
+  const action=d.action;
+  if(action==="employeeView") {
+    const from=validDate(d.from)?d.from:new Date().toISOString().slice(0,10);
+    const to=validDate(d.to)?d.to:new Date(Date.now()+6*86400000).toISOString().slice(0,10);
+    if(!checkDateRange(from,to)) return fail("טווח התאריכים אינו תקין.");
+    const [shifts,availability,confirmation]=await Promise.all([
+      db.prepare("SELECT a.id,a.shift_date,a.slot,a.start_time,a.end_time,a.notes,a.version,b.name AS branch_name FROM assignments a JOIN branches b ON b.id=a.branch_id WHERE a.employee_id=? AND a.shift_date BETWEEN ? AND ? ORDER BY a.shift_date,a.start_time").bind(worker.id,from,to).all(),
+      db.prepare("SELECT available_date,reason FROM availability WHERE employee_id=? AND available_date BETWEEN ? AND ? ORDER BY available_date").bind(worker.id,from,to).all(),
+      db.prepare("SELECT status,note,updated_at FROM confirmations WHERE employee_id=? AND week_start=?").bind(worker.id,d.weekStart||from).first()
+    ]);
+    return json({employee:{name:worker.name},shifts:shifts.results||[],availability:availability.results||[],confirmation:confirmation||null});
+  }
+  if(action==="employeeConfirm") {
+    if(!validDate(d.weekStart)) return fail("תאריך תחילת השבוע אינו תקין.");
+    const status=d.status==="constraint"?"constraint":"confirmed";
+    const note=String(d.note||"").trim().slice(0,500);
+    const old=await db.prepare("SELECT * FROM confirmations WHERE employee_id=? AND week_start=?").bind(worker.id,d.weekStart).first();
+    await db.prepare("INSERT INTO confirmations(employee_id,week_start,status,note) VALUES(?,?,?,?) ON CONFLICT(employee_id,week_start) DO UPDATE SET status=excluded.status,note=excluded.note,updated_at=CURRENT_TIMESTAMP")
+      .bind(worker.id,d.weekStart,status,note).run();
+    await audit(db,"employee",worker.id,null,"confirmation."+status,"confirmation",worker.id+":"+d.weekStart,old,{employee_id:worker.id,week_start:d.weekStart,status,note});
+    return json({ok:true,status});
+  }
+  if(action==="employeeAvailability") {
+    const dates=Array.isArray(d.dates)?[...new Set(d.dates.map(String))]:[];
+    if(!dates.length||dates.length>31||dates.some(x=>!validDate(x))) return fail("יש לבחור בין יום אחד ל-31 ימים תקינים.");
+    const reason=String(d.reason||"").trim().slice(0,250);
+    for(const date of dates) {
+      const old=await db.prepare("SELECT * FROM availability WHERE employee_id=? AND available_date=?").bind(worker.id,date).first();
+      const id=old?.id||randomId();
+      await db.prepare("INSERT INTO availability(id,employee_id,available_date,reason,created_by_type,created_by) VALUES(?,?,?,?, 'employee',?) ON CONFLICT(employee_id,available_date) DO UPDATE SET reason=excluded.reason,created_by_type='employee',created_by=excluded.created_by,created_at=CURRENT_TIMESTAMP")
+        .bind(id,worker.id,date,reason,worker.id).run();
+      const after=await db.prepare("SELECT * FROM availability WHERE employee_id=? AND available_date=?").bind(worker.id,date).first();
+      await audit(db,"employee",worker.id,null,"availability.set","availability",id,old,after);
+    }
+    return json({ok:true});
+  }
+  return fail("פעולת עובד אינה מוכרת.",400);
+}
+
+export async function onRequestGet({request,env}) {
+  try {
+    const db=await ensureSchema(env);
+    const user=await getSession(request,db);
+    if(!user) return fail("צריך להתחבר.",401);
+    return json({ok:true});
+  } catch(e) { return fail(e.message||"שגיאת שרת",500); }
+}
+
+export async function onRequestPost({request,env}) {
+ try {
+  checkSameOrigin(request);
+  const db=await ensureSchema(env);
+  const d=await request.json();
+  if(["employeeView","employeeConfirm","employeeAvailability"].includes(d.action)) return employeeAction(db,d,request);
+  const user=await getSession(request,db);
+  if(!user) return fail("פג תוקף הכניסה. יש להתחבר מחדש.",401);
+  user.db=db;
+  if(user.mustChangePassword&&d.action!=="load") return fail("יש להחליף את סיסמת ההתחלה לפני ביצוע פעולות.",403);
+  const action=String(d.action||"");
+
+  if(action==="load") {
+    const from=d.from||"2000-01-01",to=d.to||"2100-01-01";
+    if(!checkDateRange(from,to)) return fail("טווח תאריכים לא תקין או גדול מ-90 יום.");
+    const visibleBranches=await db.prepare("SELECT id,name FROM branches WHERE active=1 ORDER BY name").all();
+    const allowed=(visibleBranches.results||[]).filter(b=>canAccessBranch(user,b.id));
+    const wanted=d.branch?String(d.branch):"";
+    if(wanted&&!canAccessBranch(user,wanted)) return fail("אין לך הרשאה לסניף שנבחר.",403);
+    const selected=wanted?allowed.filter(b=>b.id===wanted):allowed;
+    const ids=selected.map(b=>b.id);
+    if(!ids.length) return json({branches:[],assignments:[],employees:[],availability:[],confirmations:[],dayNotes:[],defaults:[],audit:[]});
+    const marks=ids.map(()=>"?").join(",");
+    const [assignments,employees,availability,confirmations,dayNotes,defaults,auditRows,links]=await Promise.all([
+      db.prepare("SELECT a.*,e.name AS employee_name,b.name AS branch_name FROM assignments a JOIN employees e ON e.id=a.employee_id JOIN branches b ON b.id=a.branch_id WHERE a.branch_id IN ("+marks+") AND a.shift_date BETWEEN ? AND ? ORDER BY a.shift_date,a.start_time").bind(...ids,from,to).all(),
+      db.prepare("SELECT e.id,e.name,e.phone,e.active,eb.branch_id,b.name AS branch_name, (SELECT l.created_at FROM employee_links l WHERE l.employee_id=e.id AND l.revoked_at IS NULL ORDER BY l.created_at DESC LIMIT 1) AS link_created_at FROM employees e JOIN employee_branches eb ON eb.employee_id=e.id JOIN branches b ON b.id=eb.branch_id WHERE e.active=1 AND eb.branch_id IN ("+marks+") ORDER BY e.name").bind(...ids).all(),
+      db.prepare("SELECT v.*,e.name AS employee_name FROM availability v JOIN employees e ON e.id=v.employee_id JOIN employee_branches eb ON eb.employee_id=e.id WHERE eb.branch_id IN ("+marks+") AND v.available_date BETWEEN ? AND ? GROUP BY v.id ORDER BY v.available_date").bind(...ids,from,to).all(),
+      db.prepare("SELECT c.*,e.name AS employee_name FROM confirmations c JOIN employees e ON e.id=c.employee_id JOIN employee_branches eb ON eb.employee_id=e.id WHERE eb.branch_id IN ("+marks+") AND c.week_start BETWEEN ? AND ? GROUP BY c.employee_id,c.week_start ORDER BY e.name").bind(...ids,from,to).all(),
+      db.prepare("SELECT * FROM day_notes WHERE branch_id IN ("+marks+") AND note_date BETWEEN ? AND ? ORDER BY note_date").bind(...ids,from,to).all(),
+      db.prepare("SELECT * FROM schedule_defaults WHERE branch_id IN ("+marks+") ORDER BY weekday,slot").bind(...ids).all(),
+      db.prepare("SELECT * FROM audit_log WHERE branch_id IN ("+marks+") ORDER BY created_at DESC LIMIT 30").bind(...ids).all(),
+      db.prepare("SELECT employee_id,created_at FROM employee_links WHERE revoked_at IS NULL ORDER BY created_at DESC").all()
+    ]);
+    const staffMap=new Map();
+    for(const e of employees.results||[]){if(!staffMap.has(e.id))staffMap.set(e.id,{id:e.id,name:e.name,phone:e.phone,active:!!e.active,branches:[],linkCreatedAt:e.link_created_at||null});staffMap.get(e.id).branches.push({id:e.branch_id,name:e.branch_name})}
+    return json({branches:selected,assignments:assignments.results||[],employees:[...staffMap.values()],availability:availability.results||[],confirmations:confirmations.results||[],dayNotes:dayNotes.results||[],defaults:defaults.results||[],audit:auditRows.results||[]});
+  }
+
+  if(action==="addEmployee") {
+    const name=String(d.name||"").trim(),phone=normalizePhone(d.phone);
+    let branches=Array.isArray(d.branchIds)?[...new Set(d.branchIds.map(String))]:[];
+    if(!name||name.length>100) return fail("יש להזין שם עובד תקין.");
+    if(phone&&!/^9725\d{8}$/.test(phone)) return fail("מספר הטלפון אינו תקין. יש להזין מספר נייד ישראלי.");
+    if(user.role!=="owner") branches=branches.filter(id=>user.branchIds.includes(id));
+    if(!branches.length) return fail("יש לבחור לפחות סניף אחד.");
+    for(const id of branches){if(!canAccessBranch(user,id))return fail("אין הרשאה לאחד הסניפים שנבחרו.",403);const b=await db.prepare("SELECT id FROM branches WHERE id=? AND active=1").bind(id).first();if(!b)return fail("סניף לא תקין.")}
+    const id=randomId();
+    await db.prepare("INSERT INTO employees(id,name,phone) VALUES(?,?,?)").bind(id,name,phone).run();
+    for(const branchId of branches) await db.prepare("INSERT INTO employee_branches(employee_id,branch_id) VALUES(?,?)").bind(id,branchId).run();
+    await audit(db,"user",user.id,branches[0],"employee.create","employee",id,null,{id,name,phone,branches});
+    return json({ok:true,id});
+  }
+
+  if(action==="createEmployeeLink") {
+    const employeeId=String(d.employeeId||"");
+    const branchRows=await db.prepare("SELECT branch_id FROM employee_branches WHERE employee_id=?").bind(employeeId).all();
+    const employee=await db.prepare("SELECT id,name,phone FROM employees WHERE id=? AND active=1").bind(employeeId).first();
+    if(!employee||!(branchRows.results||[]).some(x=>canAccessBranch(user,x.branch_id))) return fail("אין הרשאה לעובד זה.",403);
+    await db.prepare("UPDATE employee_links SET revoked_at=CURRENT_TIMESTAMP WHERE employee_id=? AND revoked_at IS NULL").bind(employeeId).run();
+    const token=randomToken(32),tokenHash=await sha256(token),linkId=randomId();
+    await db.prepare("INSERT INTO employee_links(id,employee_id,token_hash) VALUES(?,?,?)").bind(linkId,employeeId,tokenHash).run();
+    await audit(db,"user",user.id,branchRows.results[0]?.branch_id,"employee.link.create","employee_link",linkId,null,{employeeId});
+    const url=new URL(request.url).origin+"/?worker="+token;
+    return json({ok:true,url,phone:employee.phone,name:employee.name});
+  }
+
+  if(action==="revokeEmployeeLink") {
+    const employeeId=String(d.employeeId||"");
+    const rows=await db.prepare("SELECT branch_id FROM employee_branches WHERE employee_id=?").bind(employeeId).all();
+    if(!(rows.results||[]).some(x=>canAccessBranch(user,x.branch_id)))return fail("אין הרשאה לעובד זה.",403);
+    const old=await db.prepare("SELECT id,employee_id,revoked_at FROM employee_links WHERE employee_id=? AND revoked_at IS NULL").bind(employeeId).all();
+    await db.prepare("UPDATE employee_links SET revoked_at=CURRENT_TIMESTAMP WHERE employee_id=? AND revoked_at IS NULL").bind(employeeId).run();
+    await audit(db,"user",user.id,rows.results[0]?.branch_id,"employee.link.revoke","employee_link",employeeId,old.results,{revoked:true});
+    return json({ok:true});
+  }
+
+  if(action==="addAssignment") {
+    const branchId=String(d.branchId||""),employeeId=String(d.employeeId||""),date=String(d.date||""),slot=String(d.slot||"");
+    await needBranch(user,branchId);
+    if(!validDate(date))return fail("תאריך לא תקין.");
+    if(!["morning","evening","late","off"].includes(slot))return fail("סוג משמרת לא תקין.");
+    if(!await assertEmployeeBranch(db,employeeId,branchId))return fail("העובד אינו משויך לסניף הזה.");
+    const existingOff=await db.prepare("SELECT id FROM assignments WHERE employee_id=? AND shift_date=? AND slot='off'").bind(employeeId,date).first();
+    if(slot!=="off"&&existingOff)return fail("העובד מסומן בחופש ביום הזה. הסר את החופש לפני שיבוץ.",409);
+    let start=slot==="off"?"00:00":String(d.startTime||""),end=slot==="off"?"00:00":String(d.endTime||"");
+    if(slot!=="off") {
+      if(!validTime(start)||!validTime(end)||minutes(end)<=minutes(start))return fail("שעות המשמרת אינן תקינות.");
+      const def=await db.prepare("SELECT 1 AS ok FROM schedule_defaults WHERE branch_id=? AND weekday=? AND slot=?").bind(branchId,new Date(date+"T12:00:00").getDay(),slot).first();
+      if(!def)return fail("אין משמרת מסוג זה ביום שנבחר. שבת סגורה, ובשישי יש רק בוקר.");
+    } else {
+      const other=await db.prepare("SELECT * FROM assignments WHERE employee_id=? AND shift_date=?").bind(employeeId,date).all();
+      for(const old of other.results||[]) {
+        await db.prepare("DELETE FROM assignments WHERE id=?").bind(old.id).run();
+        await audit(db,"user",user.id,old.branch_id,"assignment.delete","assignment",old.id,old,null);
+      }
+    }
+    const id=randomId(),notes=String(d.notes||"").trim().slice(0,500);
+    try {
+      await db.prepare("INSERT INTO assignments(id,employee_id,branch_id,shift_date,slot,start_time,end_time,notes,created_by) VALUES(?,?,?,?,?,?,?,?,?)")
+        .bind(id,employeeId,branchId,date,slot,start,end,notes,user.id).run();
+    } catch(e) {
+      if(String(e.message).includes("UNIQUE"))return fail("העובד כבר שובץ לאותה משמרת בתאריך הזה, אולי בסניף השני. לא דרסתי את השיבוץ הקיים.",409);
+      throw e;
+    }
+    const after=await db.prepare("SELECT * FROM assignments WHERE id=?").bind(id).first();
+    await audit(db,"user",user.id,branchId,"assignment.create","assignment",id,null,after);
+    return json({ok:true,id,version:1});
+  }
+
+  if(action==="updateAssignment") {
+    const id=String(d.id||""),expected=Number(d.version||0);
+    const before=await db.prepare("SELECT * FROM assignments WHERE id=?").bind(id).first();
+    if(!before||!canAccessBranch(user,before.branch_id))return fail("המשמרת לא קיימת או שאין הרשאה.",403);
+    if(expected!==before.version)return fail("מישהו עדכן את המשמרת מאז שפתחת אותה. הנתונים נטענו מחדש כדי למנוע דריסה.",409);
+    const slot=String(d.slot||before.slot),start=slot==="off"?"00:00":String(d.startTime||""),end=slot==="off"?"00:00":String(d.endTime||"");
+    if(!["morning","evening","late","off"].includes(slot))return fail("סוג משמרת לא תקין.");
+    if(slot!=="off"&&(!validTime(start)||!validTime(end)||minutes(end)<=minutes(start)))return fail("השעות אינן תקינות.");
+    const branchId=String(d.branchId||before.branch_id),employeeId=String(d.employeeId||before.employee_id),date=String(d.date||before.shift_date);
+    if(!canAccessBranch(user,branchId)||!await assertEmployeeBranch(db,employeeId,branchId))return fail("אין הרשאה לסניף או לעובד שנבחר.",403);
+    const result=await db.prepare("UPDATE assignments SET employee_id=?,branch_id=?,shift_date=?,slot=?,start_time=?,end_time=?,notes=?,version=version+1,updated_at=CURRENT_TIMESTAMP WHERE id=? AND version=?")
+      .bind(employeeId,branchId,date,slot,start,end,String(d.notes??before.notes).slice(0,500),id,expected).run();
+    if(!result.meta?.changes)return fail("המשמרת השתנתה במקביל. רענן ונסה שוב.",409);
+    const after=await db.prepare("SELECT * FROM assignments WHERE id=?").bind(id).first();
+    await audit(db,"user",user.id,branchId,"assignment.update","assignment",id,before,after);
+    return json({ok:true,version:after.version});
+  }
+
+  if(action==="deleteAssignment") {
+    const before=await db.prepare("SELECT * FROM assignments WHERE id=?").bind(String(d.id||"")).first();
+    if(!before||!canAccessBranch(user,before.branch_id))return fail("המשמרת לא קיימת או שאין הרשאה.",403);
+    if(Number(d.version)!==before.version)return fail("המשמרת השתנתה מאז שפתחת אותה. רענן לפני מחיקה.",409);
+    const result=await db.prepare("DELETE FROM assignments WHERE id=? AND version=?").bind(before.id,before.version).run();
+    if(!result.meta?.changes)return fail("המשמרת השתנתה במקביל. לא בוצעה מחיקה.",409);
+    await audit(db,"user",user.id,before.branch_id,"assignment.delete","assignment",before.id,before,null);
+    return json({ok:true});
+  }
+
+  if(action==="setAvailability") {
+    const employeeId=String(d.employeeId||""),date=String(d.date||""),reason=String(d.reason||"").trim().slice(0,250),branchId=String(d.branchId||"");
+    await needBranch(user,branchId);
+    if(!validDate(date)||!await assertEmployeeBranch(db,employeeId,branchId))return fail("עובד או תאריך אינם תקינים.");
+    const old=await db.prepare("SELECT * FROM availability WHERE employee_id=? AND available_date=?").bind(employeeId,date).first(),id=old?.id||randomId();
+    await db.prepare("INSERT INTO availability(id,employee_id,available_date,reason,created_by_type,created_by) VALUES(?,?,?,?,'user',?) ON CONFLICT(employee_id,available_date) DO UPDATE SET reason=excluded.reason,created_by_type='user',created_by=excluded.created_by,created_at=CURRENT_TIMESTAMP")
+      .bind(id,employeeId,date,reason,user.id).run();
+    const after=await db.prepare("SELECT * FROM availability WHERE id=?").bind(id).first();
+    await audit(db,"user",user.id,branchId,"availability.set","availability",id,old,after);
+    return json({ok:true});
+  }
+
+  if(action==="setDayNote") {
+    const branchId=String(d.branchId||""),date=String(d.date||""),text=String(d.text||"").trim().slice(0,1000);
+    await needBranch(user,branchId);
+    if(!validDate(date))return fail("תאריך לא תקין.");
+    const before=await db.prepare("SELECT * FROM day_notes WHERE branch_id=? AND note_date=?").bind(branchId,date).first();
+    if(!text)await db.prepare("DELETE FROM day_notes WHERE branch_id=? AND note_date=?").bind(branchId,date).run();
+    else await db.prepare("INSERT INTO day_notes(branch_id,note_date,text,updated_by) VALUES(?,?,?,?) ON CONFLICT(branch_id,note_date) DO UPDATE SET text=excluded.text,updated_by=excluded.updated_by,updated_at=CURRENT_TIMESTAMP").bind(branchId,date,text,user.id).run();
+    const after=await db.prepare("SELECT * FROM day_notes WHERE branch_id=? AND note_date=?").bind(branchId,date).first();
+    await audit(db,"user",user.id,branchId,"day_note.save","day_note",branchId+":"+date,before,after);
+    return json({ok:true});
+  }
+
+  if(action==="copyPreviousWeek") {
+    const branchId=String(d.branchId||""),weekStart=String(d.weekStart||"");
+    await needBranch(user,branchId);
+    if(!validDate(weekStart))return fail("תאריך השבוע אינו תקין.");
+    const previous=new Date(weekStart+"T12:00:00");previous.setDate(previous.getDate()-7);
+    const from=previous.toISOString().slice(0,10),prior=await db.prepare("SELECT * FROM assignments WHERE branch_id=? AND shift_date BETWEEN ? AND date(?, '+6 day') AND slot<>'off'").bind(branchId,from,from).all();
+    let copied=0,skipped=0;
+    for(const row of prior.results||[]) {
+      const target=new Date(row.shift_date+"T12:00:00");target.setDate(target.getDate()+7);const date=target.toISOString().slice(0,10);
+      const exists=await db.prepare("SELECT id FROM assignments WHERE employee_id=? AND shift_date=? AND slot=?").bind(row.employee_id,date,row.slot).first();
+      const off=await db.prepare("SELECT id FROM assignments WHERE employee_id=? AND shift_date=? AND slot='off'").bind(row.employee_id,date).first();
+      if(exists||off){skipped++;continue}
+      const id=randomId();
+      try {
+        await db.prepare("INSERT INTO assignments(id,employee_id,branch_id,shift_date,slot,start_time,end_time,notes,created_by) VALUES(?,?,?,?,?,?,?,?,?)")
+          .bind(id,row.employee_id,branchId,date,row.slot,row.start_time,row.end_time,row.notes,user.id).run();
+        const after=await db.prepare("SELECT * FROM assignments WHERE id=?").bind(id).first();
+        await audit(db,"user",user.id,branchId,"assignment.copy","assignment",id,null,after);copied++;
+      } catch { skipped++; }
+    }
+    return json({ok:true,copied,skipped});
+  }
+
+  if(action==="markSent") {
+    const employeeId=String(d.employeeId||""),weekStart=String(d.weekStart||""),branchId=String(d.branchId||"");
+    await needBranch(user,branchId);
+    if(!validDate(weekStart)||!await assertEmployeeBranch(db,employeeId,branchId))return fail("עובד או שבוע אינם תקינים.");
+    const old=await db.prepare("SELECT * FROM confirmations WHERE employee_id=? AND week_start=?").bind(employeeId,weekStart).first();
+    await db.prepare("INSERT INTO confirmations(employee_id,week_start,status,note) VALUES(?,?,'sent','') ON CONFLICT(employee_id,week_start) DO UPDATE SET status=CASE WHEN confirmations.status='confirmed' THEN 'confirmed' ELSE 'sent' END,updated_at=CURRENT_TIMESTAMP").bind(employeeId,weekStart).run();
+    const after=await db.prepare("SELECT * FROM confirmations WHERE employee_id=? AND week_start=?").bind(employeeId,weekStart).first();
+    await audit(db,"user",user.id,branchId,"confirmation.sent","confirmation",employeeId+":"+weekStart,old,after);
+    return json({ok:true});
+  }
+
+  if(action==="undoLast") {
+    const branchId=String(d.branchId||"");
+    await needBranch(user,branchId);
+    const log=await db.prepare("SELECT * FROM audit_log WHERE branch_id=? AND entity='assignment' AND action IN ('assignment.create','assignment.update','assignment.delete','assignment.copy') ORDER BY created_at DESC LIMIT 1").bind(branchId).first();
+    if(!log)return fail("אין שינוי שיבוץ אחרון שאפשר לבטל.");
+    const before=log.before_json?JSON.parse(log.before_json):null,after=log.after_json?JSON.parse(log.after_json):null;
+    if(log.action==="assignment.create"||log.action==="assignment.copy") {
+      if(after)await db.prepare("DELETE FROM assignments WHERE id=? AND version=?").bind(log.entity_id,after.version).run();
+    } else if(log.action==="assignment.update") {
+      const current=await db.prepare("SELECT version FROM assignments WHERE id=?").bind(log.entity_id).first();
+      if(!current||!before)return fail("אי אפשר לבטל: המשמרת השתנתה מאז.",409);
+      const res=await db.prepare("UPDATE assignments SET employee_id=?,branch_id=?,shift_date=?,slot=?,start_time=?,end_time=?,notes=?,version=version+1,updated_at=CURRENT_TIMESTAMP WHERE id=? AND version=?")
+        .bind(before.employee_id,before.branch_id,before.shift_date,before.slot,before.start_time,before.end_time,before.notes,log.entity_id,current.version).run();
+      if(!res.meta?.changes)return fail("אי אפשר לבטל: המשמרת השתנתה במקביל.",409);
+    } else if(log.action==="assignment.delete") {
+      if(!before)return fail("אין נתוני שחזור.");
+      await db.prepare("INSERT INTO assignments(id,employee_id,branch_id,shift_date,slot,start_time,end_time,notes,version,created_by) VALUES(?,?,?,?,?,?,?,?,?,?)")
+        .bind(before.id,before.employee_id,before.branch_id,before.shift_date,before.slot,before.start_time,before.end_time,before.notes,(before.version||1)+1,user.id).run();
+    }
+    await audit(db,"user",user.id,branchId,"assignment.undo","audit",log.id,{action:log.action,before,after},{undone:true});
+    return json({ok:true});
+  }
+
+  if(action==="deactivateEmployee") {
+    const employeeId=String(d.employeeId||""),rows=await db.prepare("SELECT branch_id FROM employee_branches WHERE employee_id=?").bind(employeeId).all();
+    if(!(rows.results||[]).some(x=>canAccessBranch(user,x.branch_id)))return fail("אין הרשאה לעובד זה.",403);
+    const before=await db.prepare("SELECT * FROM employees WHERE id=?").bind(employeeId).first();
+    if(!before)return fail("העובד לא נמצא.",404);
+    await db.prepare("UPDATE employees SET active=0 WHERE id=?").bind(employeeId).run();
+    await db.prepare("UPDATE employee_links SET revoked_at=CURRENT_TIMESTAMP WHERE employee_id=? AND revoked_at IS NULL").bind(employeeId).run();
+    await audit(db,"user",user.id,rows.results[0]?.branch_id,"employee.deactivate","employee",employeeId,before,{...before,active:0});
+    return json({ok:true});
+  }
+
+  return fail("פעולה לא מוכרת.",400);
+ } catch(e) {
+   const msg=String(e?.message||"שגיאת שרת");
+   if(msg.includes("UNIQUE constraint failed: assignments.employee_id"))return fail("העובד כבר שובץ לאותה משמרת באותו יום בסניף אחר. השיבוץ הקיים נשמר.",409);
+   return fail(msg,e.status||500);
+ }
+}
