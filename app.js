@@ -41,7 +41,7 @@ function renderApp(){
   $("weekDate").value=state.weekStart;
   $("managerPanel").hidden=state.user.role!=="owner";
   const all=state.user.role==="owner";
-  $("branchSelect").disabled=state.branches.length<=1;
+  $("branchSelect").disabled=state.user.role!=="owner"&&state.branches.length<=1;
   $("copyWeekBtn").disabled=!state.branch;
   renderBranchChoices();renderEmployees();renderEmployeeSelects();renderSchedule();renderWarnings();renderConfirmations();renderAudit();
   if(all)loadManagers().catch(()=>{});
