@@ -106,7 +106,10 @@ function computeWarnings(){
     const total=rows.reduce((s,a)=>s+hoursBetween(a.start_time,a.end_time),0);
     if(total>48)warnings.push({kind:"hours",text:name+" שובץ/ה ל-"+total.toFixed(1)+" שעות השבוע (מעל 48)."});
   });
-  current.forEach(a=>{if(state.availability.some(v=>v.employee_id===a.employee_id&&v.available_date===a.shift_date))warnings.push({kind:"availability",text:a.employee_name+" שובץ/ה ביום שסומן כאילוץ ("+niceDate(a.shift_date)+")."});});
+  state.availability.filter(v=>v.available_date>=state.weekStart&&v.available_date<=addDays(state.weekStart,6)).forEach(v=>{
+    const assigned=current.some(a=>a.employee_id===v.employee_id&&a.shift_date===v.available_date);
+    warnings.push({kind:"availability",text:(v.employee_name||"עובד/ת")+" סימן/ה אי-זמינות ב-"+niceDate(v.available_date)+". "+(v.reason||"")+(assigned?" קיימת גם משמרת באותו יום.":"")});
+  });
   const allDays=state.assignments.filter(a=>a.slot!=="off");
   const groups={};allDays.forEach(a=>{const key=a.employee_id+"|"+a.shift_date;if(!groups[key])groups[key]=[];groups[key].push(a)});
   Object.values(groups).forEach(rows=>{
