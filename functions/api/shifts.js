@@ -40,7 +40,8 @@ async function employeeAction(db,d,request) {
     const old=await db.prepare("SELECT * FROM confirmations WHERE employee_id=? AND week_start=?").bind(worker.id,d.weekStart).first();
     await db.prepare("INSERT INTO confirmations(employee_id,week_start,status,note) VALUES(?,?,?,?) ON CONFLICT(employee_id,week_start) DO UPDATE SET status=excluded.status,note=excluded.note,updated_at=CURRENT_TIMESTAMP")
       .bind(worker.id,d.weekStart,status,note).run();
-    await audit(db,"employee",worker.id,null,"confirmation."+status,"confirmation",worker.id+":"+d.weekStart,old,{employee_id:worker.id,week_start:d.weekStart,status,note});
+    const employeeBranches=await db.prepare("SELECT branch_id FROM employee_branches WHERE employee_id=?").bind(worker.id).all();
+    for(const branch of employeeBranches.results||[])await audit(db,"employee",worker.id,branch.branch_id,"confirmation."+status,"confirmation",worker.id+":"+d.weekStart,old,{employee_id:worker.id,week_start:d.weekStart,status,note});
     return json({ok:true,status});
   }
   if(action==="employeeAvailability") {
@@ -48,17 +49,18 @@ async function employeeAction(db,d,request) {
     const clearDates=Array.isArray(d.clearDates)?[...new Set(d.clearDates.map(String))]:[];
     if(dates.length+clearDates.length>31||[...dates,...clearDates].some(x=>!validDate(x))||(!dates.length&&!clearDates.length)) return fail("יש לבחור ימים תקינים לשינוי הזמינות.");
     const reason=String(d.reason||"").trim().slice(0,250);
+    const employeeBranches=await db.prepare("SELECT branch_id FROM employee_branches WHERE employee_id=?").bind(worker.id).all();
     for(const date of dates) {
       const old=await db.prepare("SELECT * FROM availability WHERE employee_id=? AND available_date=?").bind(worker.id,date).first();
       const id=old?.id||randomId();
       await db.prepare("INSERT INTO availability(id,employee_id,available_date,reason,created_by_type,created_by) VALUES(?,?,?,?, 'employee',?) ON CONFLICT(employee_id,available_date) DO UPDATE SET reason=excluded.reason,created_by_type='employee',created_by=excluded.created_by,created_at=CURRENT_TIMESTAMP")
         .bind(id,worker.id,date,reason,worker.id).run();
       const after=await db.prepare("SELECT * FROM availability WHERE employee_id=? AND available_date=?").bind(worker.id,date).first();
-      await audit(db,"employee",worker.id,null,"availability.set","availability",id,old,after);
+      for(const branch of employeeBranches.results||[])await audit(db,"employee",worker.id,branch.branch_id,"availability.set","availability",id,old,after);
     }
     for(const date of clearDates) {
       const old=await db.prepare("SELECT * FROM availability WHERE employee_id=? AND available_date=?").bind(worker.id,date).first();
-      if(old){await db.prepare("DELETE FROM availability WHERE employee_id=? AND available_date=?").bind(worker.id,date).run();await audit(db,"employee",worker.id,null,"availability.clear","availability",old.id,old,null)}
+      if(old){await db.prepare("DELETE FROM availability WHERE employee_id=? AND available_date=?").bind(worker.id,date).run();for(const branch of employeeBranches.results||[])await audit(db,"employee",worker.id,branch.branch_id,"availability.clear","availability",old.id,old,null)}
     }
     return json({ok:true});
   }
