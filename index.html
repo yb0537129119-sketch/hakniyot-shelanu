@@ -162,6 +162,18 @@
           </section>
 
           <section class="panel">
+            <div class="panel-heading"><div><p class="kicker">SHIFT DEFAULTS</p><h2>שעות משמרת לסניף</h2></div><span class="panel-icon">◷</span></div>
+            <form id="defaultsForm" class="form-stack compact">
+              <label>סניף<select id="defaultsBranch" required></select></label>
+              <label>יום בשבוע<select id="defaultsWeekday"><option value="0">ראשון</option><option value="1">שני</option><option value="2">שלישי</option><option value="3">רביעי</option><option value="4">חמישי</option><option value="5">שישי</option></select></label>
+              <label>סוג משמרת<select id="defaultsSlot"><option value="morning">בוקר</option><option value="evening">ערב</option><option value="late">ערב מאוחר</option></select></label>
+              <div class="time-pair"><label>התחלה<input id="defaultsStart" type="time" required></label><label>סיום<input id="defaultsEnd" type="time" required></label></div>
+              <button class="btn btn-soft full" type="submit">שמירת שעות לסניף</button>
+              <p class="muted tiny">השינוי ישפיע כברירת מחדל על משמרות חדשות בסניף זה. הוא לא משנה משמרות שכבר שויכו.</p>
+              <p id="defaultsError" class="form-error"></p>
+            </form>
+          </section>
+          <section class="panel">
             <div class="panel-heading"><div><p class="kicker">DAY NOTE</p><h2>הערה ליום</h2></div></div>
             <form id="dayNoteForm" class="form-stack compact">
               <label>סניף<select id="noteBranch" required></select></label>
