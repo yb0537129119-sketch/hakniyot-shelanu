@@ -3,7 +3,7 @@ import { ensureSchema,json,fail,randomId,sha256,safeEqual,hashPassword,verifyPas
 export async function onRequestGet({request,env}) {
   try {
     const db=await ensureSchema(env);
-    const count=await db.prepare("SELECT COUNT(*) AS n FROM users WHERE role='owner' AND active=1").first();
+    const count=await db.prepare("SELECT COUNT(*) AS n FROM users").first();
     const user=await getSession(request,db);
     return json({setupRequired:!count?.n,authenticated:!!user,user:user?{id:user.id,name:user.name,email:user.email,role:user.role,mustChangePassword:user.mustChangePassword,branchIds:user.branchIds}:null});
   } catch(e) { return fail(e.message||"שגיאת שרת",500); }
