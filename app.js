@@ -79,6 +79,7 @@ function renderEmployees(){
   document.querySelectorAll(".revokeEmployee").forEach(b=>b.onclick=()=>revokeEmployeeLink(b.dataset.id));
 }
 function renderSchedule(){
+  renderWeeklyMatrix();
   const days=Array.from({length:7},(_,i)=>addDays(state.weekStart,i));
   const branches=state.branch?[state.branch]:state.branches.map(b=>b.id);
   $("schedule").innerHTML=days.map(date=>{
@@ -97,6 +98,33 @@ function renderSchedule(){
   $("assignmentDate").value=state.weekStart;
   $("noteDate").value=state.weekStart;
   if(targetBranch){const def=timeDefaults(state.weekStart,$("assignmentSlot").value,targetBranch);$("assignmentStart").value=def.start;$("assignmentEnd").value=def.end}
+}
+function renderWeeklyMatrix(){
+  const employees=state.employees.filter(e=>e.active!==false);
+  const days=Array.from({length:7},(_,i)=>addDays(state.weekStart,i));
+  if(!employees.length){$("weeklyMatrix").innerHTML='<div class="empty-state">הוסף עובדים כדי לראות את המטריצה השבועית.</div>';return}
+  let html='<div class="matrix-grid"><div class="matrix-head matrix-employee-head">עובד / יום</div>';
+  days.forEach(date=>{html+='<div class="matrix-head"><strong>'+esc(DAY_LABEL[parseDate(date).getDay()].replace("יום ",""))+'</strong><small>'+esc(niceDate(date,{day:"numeric",month:"numeric"}))+'</small></div>'});
+  employees.forEach(employee=>{
+    html+='<div class="matrix-employee"><strong>'+esc(employee.name)+'</strong><small>'+esc((employee.branches||[]).map(b=>b.name).join(" · "))+'</small></div>';
+    days.forEach(date=>{
+      const rows=state.assignments.filter(a=>a.employee_id===employee.id&&a.shift_date===date&&(state.branch===""||a.branch_id===state.branch));
+      html+='<div class="matrix-cell"><div class="matrix-shifts">'+(rows.length?rows.map(a=>'<span class="matrix-chip matrix-'+esc(a.slot)+'" title="'+esc(a.branch_name)+' · '+esc(SLOT_LABEL[a.slot]||a.slot)+'">'+(state.branch===""?'<b>'+esc(a.branch_name)+'</b> ':"")+esc(SLOT_LABEL[a.slot]||a.slot)+(a.slot==="off"?"":' <bdi dir="ltr">'+esc(a.start_time)+'-'+esc(a.end_time)+'</bdi>')+'</span>').join(""):'<span class="matrix-empty">—</span>')+'</div><button class="matrix-add" data-employee="'+esc(employee.id)+'" data-date="'+date+'" aria-label="הוספת משמרת ל-'+esc(employee.name)+' בתאריך '+date+'">＋</button></div>';
+    });
+  });
+  html+='</div>';
+  $("weeklyMatrix").innerHTML=html;
+  document.querySelectorAll(".matrix-add").forEach(btn=>btn.onclick=()=>{
+    const employee=state.employees.find(e=>e.id===btn.dataset.employee);
+    if(!employee)return;
+    $("assignmentEmployee").value=employee.id;
+    $("assignmentDate").value=btn.dataset.date;
+    const branchId=state.branch||employee.branches?.[0]?.id||state.branches[0]?.id;
+    if(branchId)$("assignmentBranch").value=branchId;
+    $("assignmentSlot").value="morning";updateAssignmentDefaults();
+    $("assignmentForm").scrollIntoView({behavior:"smooth",block:"center"});
+    $("assignmentEmployee").focus();
+  });
 }
 function computeWarnings(){
   const warnings=[];const current=weekAssignments();const byEmployee={};
