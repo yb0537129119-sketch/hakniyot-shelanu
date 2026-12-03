@@ -188,6 +188,16 @@ export async function onRequestPost({request,env}) {
     if(slot!=="off"&&(!validTime(start)||!validTime(end)||minutes(end)<=minutes(start)))return fail("השעות אינן תקינות.");
     const branchId=String(d.branchId||before.branch_id),employeeId=String(d.employeeId||before.employee_id),date=String(d.date||before.shift_date);
     if(!canAccessBranch(user,branchId)||!await assertEmployeeBranch(db,employeeId,branchId))return fail("אין הרשאה לסניף או לעובד שנבחר.",403);
+    if(!validDate(date))return fail("תאריך לא תקין.");
+    if(slot==="off"){
+      const others=await db.prepare("SELECT * FROM assignments WHERE employee_id=? AND shift_date=? AND id<>?").bind(employeeId,date,id).all();
+      for(const old of others.results||[]){await db.prepare("DELETE FROM assignments WHERE id=?").bind(old.id).run();await audit(db,"user",user.id,old.branch_id,"assignment.delete","assignment",old.id,old,null)}
+    }else{
+      const off=await db.prepare("SELECT id FROM assignments WHERE employee_id=? AND shift_date=? AND slot='off' AND id<>?").bind(employeeId,date,id).first();
+      if(off)return fail("העובד מסומן בחופש ביום הזה. הסר את החופש לפני שיבוץ.",409);
+      const def=await db.prepare("SELECT 1 AS ok FROM schedule_defaults WHERE branch_id=? AND weekday=? AND slot=?").bind(branchId,new Date(date+"T12:00:00").getDay(),slot).first();
+      if(!def)return fail("אין משמרת מסוג זה ביום שנבחר.");
+    }
     const result=await db.prepare("UPDATE assignments SET employee_id=?,branch_id=?,shift_date=?,slot=?,start_time=?,end_time=?,notes=?,version=version+1,updated_at=CURRENT_TIMESTAMP WHERE id=? AND version=?")
       .bind(employeeId,branchId,date,slot,start,end,String(d.notes??before.notes).slice(0,500),id,expected).run();
     if(!result.meta?.changes)return fail("המשמרת השתנתה במקביל. רענן ונסה שוב.",409);
