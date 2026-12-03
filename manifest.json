@@ -9,7 +9,7 @@
   "dir": "rtl",
   "icons": [
     {
-      "src": "/icon.svg",
+      "src": "/icon.svg?v=pilot-2",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
