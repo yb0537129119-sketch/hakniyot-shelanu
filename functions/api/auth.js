@@ -1,4 +1,4 @@
-import { ensureSchema,json,fail,randomId,randomToken,sha256,safeEqual,hashPassword,verifyPassword,createSession,getSession,sessionCookie,clearSessionCookie,checkSameOrigin,audit } from "../_lib/core.js";
+import { ensureSchema,json,fail,randomId,sha256,safeEqual,hashPassword,verifyPassword,createSession,getSession,sessionCookie,clearSessionCookie,checkSameOrigin,audit } from "../_lib/core.js";
 
 export async function onRequestGet({request,env}) {
   try {
@@ -90,6 +90,11 @@ export async function onRequestPost({request,env}) {
         let out="";for(const byte of bytes)out+=alphabet[byte%alphabet.length];return out;
       }
       const branches=await db.prepare("SELECT id,name FROM branches WHERE active=1 ORDER BY name").all();
+      for(const branch of branches.results||[]) {
+        const reserved="mgr_"+branch.id.replace(/[^a-z0-9]+/gi,"_").toLowerCase();
+        const existing=await db.prepare("SELECT role FROM users WHERE email=?").bind(reserved).first();
+        if(existing&&existing.role!=="manager")return fail("שם משתמש שמור כבר לחשבון שאינו מנהל: "+reserved+". לא בוצע שינוי.",409);
+      }
       const credentials=[];
       for(const branch of branches.results||[]) {
         const username="mgr_"+branch.id.replace(/[^a-z0-9]+/gi,"_").toLowerCase();
