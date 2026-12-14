@@ -3,7 +3,7 @@ import { ensureSchema,json,fail,randomId,sha256,safeEqual,hashPassword,verifyPas
 export async function onRequestGet({request,env}) {
   try {
     const db=await ensureSchema(env);
-    const count=await db.prepare("SELECT COUNT(*) AS n FROM users").first();
+    const count=await db.prepare("SELECT COUNT(*) AS n FROM users WHERE role='owner' AND active=1").first();
     const user=await getSession(request,db);
     return json({setupRequired:!count?.n,authenticated:!!user,user:user?{id:user.id,name:user.name,email:user.email,role:user.role,mustChangePassword:user.mustChangePassword,branchIds:user.branchIds}:null});
   } catch(e) { return fail(e.message||"שגיאת שרת",500); }
@@ -26,9 +26,8 @@ export async function onRequestPost({request,env}) {
       if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>190) return fail("כתובת האימייל אינה תקינה.");
       if(password.length<12) return fail("הסיסמה חייבת להכיל לפחות 12 תווים.");
       const id=randomId();
-      const created=await db.prepare("INSERT INTO users(id,name,email,role,password_hash,must_change_password) SELECT ?,?,?, 'owner', ?,0 WHERE NOT EXISTS (SELECT 1 FROM users)")
+      await db.prepare("INSERT INTO users(id,name,email,role,password_hash,must_change_password) VALUES(?,?,?,'owner',?,0)")
         .bind(id,name,email,await hashPassword(password)).run();
-      if(!created.meta?.changes) return fail("חשבון כבר הוגדר. יש להתחבר.",409);
       await audit(db,"user",id,null,"setup","user",id,null,{id,name,email,role:"owner"});
       const token=await createSession(db,id);
       return json({ok:true,user:{id,name,email,role:"owner",branchIds:[]}},200,{"Set-Cookie":sessionCookie(token)});
