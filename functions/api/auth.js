@@ -42,7 +42,7 @@ export async function onRequestPost({request,env}) {
       const row=await db.prepare("SELECT * FROM users WHERE email=? AND active=1").bind(email).first();
       if(!row||!await verifyPassword(password,row.password_hash)) {
         await db.prepare("INSERT INTO login_attempts(attempt_key) VALUES(?)").bind(key).run();
-        return fail("האימייל או הסיסמה אינם נכונים.",401);
+        return fail("שם המשתמש או הסיסמה אינם נכונים.",401);
       }
       await db.prepare("DELETE FROM login_attempts WHERE attempt_key=?").bind(key).run();
       const token=await createSession(db,row.id);
