@@ -1,4 +1,19 @@
-export const PILOT_BRANCHES=[{id:"beitar-a",name:"ביתר עילית A"},{id:"beitar-b",name:"ביתר עילית B"}];
+export const PILOT_BRANCHES=[
+ {id:"beitar-a",name:"ביתר עילית A"},
+ {id:"beitar-b",name:"ביתר עילית B"},
+ {id:"beit-shemesh-a",name:"בית שמש רמה א׳"},
+ {id:"beit-shemesh-d",name:"בית שמש רמה ד׳"},
+ {id:"beit-shemesh-naimi",name:"בית שמש נעימי"},
+ {id:"tzfat",name:"צפת"},
+ {id:"tel-aviv",name:"תל אביב"},
+ {id:"modiin-illit",name:"קריית ספר"},
+ {id:"modiin",name:"מודיעין"},
+ {id:"ashdod-g",name:"אשדוד רובע ג׳"},
+ {id:"ashdod-z",name:"אשדוד רובע ז׳"},
+ {id:"bnei-brak",name:"בני ברק"},
+ {id:"petah-tikva",name:"פתח תקווה"},
+ {id:"rehovot",name:"רחובות"}
+];
 export const json=(v,s=200,h={})=>new Response(JSON.stringify(v),{status:s,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store",...h}});
 export const fail=(m,s=400)=>json({error:m},s);
 export const randomId=()=>crypto.randomUUID();
