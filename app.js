@@ -1,358 +1,49 @@
-"use strict";
+const family="המשפחה שלנו";
 const $=id=>document.getElementById(id);
-const esc=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const SLOT_LABEL={morning:"בוקר",evening:"ערב",late:"ערב מאוחר",off:"חופש"};
-const DAY_LABEL=["יום ראשון","יום שני","יום שלישי","יום רביעי","יום חמישי","יום שישי","שבת"];
-const state={user:null,branches:[],employees:[],assignments:[],availability:[],confirmations:[],dayNotes:[],defaults:[],audit:[],branch:"",weekStart:"",workerToken:"",currentEmployee:null,currentLink:null};
-function localDate(d){const x=new Date(d);return String(x.getFullYear()).padStart(4,"0")+"-"+String(x.getMonth()+1).padStart(2,"0")+"-"+String(x.getDate()).padStart(2,"0")}
-function parseDate(s){const p=String(s).split("-").map(Number);return new Date(p[0],p[1]-1,p[2],12,0,0)}
-function addDays(s,n){const x=parseDate(s);x.setDate(x.getDate()+n);return localDate(x)}
-function sunday(s){const x=parseDate(s);x.setDate(x.getDate()-x.getDay());return localDate(x)}
-function niceDate(s,opts={weekday:"short",day:"numeric",month:"numeric"}){return parseDate(s).toLocaleDateString("he-IL",opts)}
-function hoursBetween(a,b){if(!a||!b)return 0;const p=a.split(":").map(Number),q=b.split(":").map(Number);return Math.max(0,(q[0]*60+q[1]-p[0]*60-p[1])/60)}
-function timeText(a,b){return '<bdi dir="ltr">'+esc(a)+' - '+esc(b)+'</bdi>'}
-async function request(url,body){const r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},cache:"no-store",body:JSON.stringify(body)});const data=await r.json().catch(()=>({error:"השרת החזיר תשובה לא תקינה"}));if(!r.ok)throw new Error(data.error||"הפעולה נכשלה");return data}
-const api=body=>request("/api/shifts",body);
-const auth=body=>request("/api/auth",body);
-function showOnly(id){["authShell","passwordShell","appShell","workerShell"].forEach(x=>$(x).hidden=x!==id)}
-function setError(id,text){$(id).textContent=text||""}
-function fillBranches(){const owner=state.user?.role==="owner";const current=state.branch;let html='<option value="">'+(owner?"כל הסניפים":"כל הסניפים שלי")+'</option>';html+=state.branches.map(b=>'<option value="'+esc(b.id)+'">'+esc(b.name)+'</option>').join("");$("branchSelect").innerHTML=html;$("branchSelect").value=current||""}
-function selectedBranchIds(){return state.branch? [state.branch] : state.branches.map(b=>b.id)}
-function currentBranch(){return state.branches.find(b=>b.id===state.branch)||state.branches[0]||null}
-function shiftDateRange(){return {from:addDays(state.weekStart,-13),to:addDays(state.weekStart,6)}}
-async function loadData(){
-  if(!state.weekStart)state.weekStart=sunday(localDate(new Date()));
-  const range=shiftDateRange();
-  const data=await api({action:"load",branch:state.branch,from:range.from,to:range.to});
-  state.branches=data.branches||[];state.assignments=data.assignments||[];state.employees=data.employees||[];
-  state.availability=data.availability||[];state.confirmations=data.confirmations||[];state.dayNotes=data.dayNotes||[];
-  state.defaults=data.defaults||[];state.audit=data.audit||[];
-  if(state.user.role!=="owner"&&state.branches.length===1)state.branch=state.branches[0].id;
-  if(state.branch&&!state.branches.some(b=>b.id===state.branch))state.branch=state.branches[0]?.id||"";
-  fillBranches();renderApp();
+let feeds=[],feedType="בקבוק",nextDue="",diapers=[],diaperType="פיפי",reminderTimer=null;
+function localValue(d=new Date()){const x=new Date(d.getTime()-d.getTimezoneOffset()*60000);return x.toISOString().slice(0,16)}
+function dateLabel(v){if(!v)return "לא הוגדרה";const d=new Date(v);return d.toLocaleString("he-IL",{weekday:"short",day:"numeric",month:"numeric",hour:"2-digit",minute:"2-digit"})}
+function timeLabel(v){if(!v)return "";return new Date(v).toLocaleTimeString("he-IL",{hour:"2-digit",minute:"2-digit"})}
+function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+async function api(action,extra={}){const r=await fetch("/api/feeds",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},cache:"no-store",body:JSON.stringify({action,...extra})});const raw=await r.text();let data={};try{data=JSON.parse(raw)}catch{}if(!r.ok)throw new Error(data.error||"שגיאה בשמירת הנתונים");return data}
+async function load(){const [d,p]=await Promise.all([api("load"),diaperApi("load")]);feeds=d.feeds||[];nextDue=d.nextDueAt||"";diapers=p.diapers||[]}
+function render(){renderLast();renderHistory();renderNext();renderDiapers();scheduleReminder()}
+function renderLast(){const f=feeds[0];$("lastFeed").classList.toggle("empty",!f);if(!f){$("lastFeed").textContent="עדיין לא נרשמו האכלות";return}const details=[f.feedType,f.amountMl?f.amountMl+" מ״ל":"",f.durationMinutes?f.durationMinutes+" דקות":"",f.side||"",f.notes||""].filter(Boolean).join(" · ");$("lastFeed").innerHTML='<div class="last-time">'+timeLabel(f.fedAt)+'</div><div class="last-date">'+dateLabel(f.fedAt)+'</div><div class="last-details">'+esc(details)+'</div>'}
+function renderNext(){const fromFeed=feeds.find(f=>f.nextDueAt)?.nextDueAt;const due=nextDue||fromFeed;$("nextTime").textContent=due?dateLabel(due):"לא הוגדרה שעה";const input=$("nextDueInput");if(document.activeElement!==input)input.value=due||"";if(due){const diff=new Date(due)-Date.now();$("nextStatus").textContent=diff<0?"עבר הזמן":"מתוכנן";$("nextStatus").className="status-pill "+(diff<0?"late":"");$("countdown").textContent=diff<0?"עברו "+durationText(-diff)+" מהמועד שהוגדר":"נותרו "+durationText(diff)}else{$("nextStatus").textContent="ממתין לעדכון";$("countdown").textContent="רשמו האכלה והגדירו מתי הבאה"}}
+
+async function diaperApi(action,extra={}){const r=await fetch("/api/diapers",{method:"POST",headers:{"Content-Type":"application/json"},cache:"no-store",body:JSON.stringify({action,...extra})});const data=await r.json().catch(()=>({}));if(!r.ok)throw new Error(data.error||"שגיאה בשמירת החיתול");return data}
+function renderDiapers(){
+ $("diaperHistory").innerHTML=diapers.length?diapers.map(x=>'<article class="feed-row"><div class="timeline-dot"></div><div class="feed-main"><div class="feed-row-top"><strong>'+esc(x.diaperType)+'</strong><span>'+dateLabel(x.changedAt)+'</span></div>'+(x.notes?'<div class="feed-notes">'+esc(x.notes)+'</div>':'')+'</div><div class="feed-actions"><button type="button" class="delete-btn" data-diapdel="'+x.id+'">מחיקה</button></div></article>').join(""):'<div class="empty-history">עדיין אין רישומים</div>';
+ document.querySelectorAll("[data-diapdel]").forEach(b=>b.onclick=async()=>{if(!confirm("למחוק את רישום החיתול?"))return;try{await diaperApi("delete",{id:b.dataset.diapdel});const r=await diaperApi("load");diapers=r.diapers||[];renderDiapers()}catch(e){alert(e.message)}});
 }
-function weekAssignments(){return state.assignments.filter(a=>a.shift_date>=state.weekStart&&a.shift_date<=addDays(state.weekStart,6)&&a.slot!=="off"&&(state.branch===""||a.branch_id===state.branch))}
-function branchLabel(id){return state.branches.find(b=>b.id===id)?.name||"סניף"}
-function defaultFor(date,slot,branchId){const weekday=parseDate(date).getDay();return state.defaults.find(x=>x.branch_id===branchId&&Number(x.weekday)===weekday&&x.slot===slot)}
-function timeDefaults(date,slot,branchId){const d=defaultFor(date,slot,branchId);return d?{start:d.start_time,end:d.end_time}:{start:"09:00",end:"17:00"}}
-function renderApp(){
-  $("userChip").textContent=(state.user.role==="owner"?"בעל הרשת":"מנהל סניף")+" · "+state.user.name;
-  $("userChip").hidden=false;$("logoutBtn").hidden=false;
-  $("weekDate").value=state.weekStart;
-  $("managerPanel").hidden=state.user.role!=="owner";
-  const all=state.user.role==="owner";
-  $("branchSelect").disabled=state.user.role!=="owner"&&state.branches.length<=1;
-  $("copyWeekBtn").disabled=!state.branch;
-  renderBranchChoices();renderEmployees();renderEmployeeSelects();populateDefaultEditor();renderSchedule();renderWarnings();renderConfirmations();renderAudit();
-  if(all)loadManagers().catch(()=>{});
+function scheduleReminder(){
+ if(reminderTimer)clearTimeout(reminderTimer);
+ if(!nextDue||!("Notification" in window)||Notification.permission!=="granted")return;
+ const target=new Date(nextDue).getTime(),delay=target-Date.now();
+ if(delay<=0){const key="babyReminderSent:"+nextDue;if(!localStorage.getItem(key)){new Notification("הגיע זמן ההאכלה שהוגדר",{body:"בדקו אם הגיע הזמן להאכיל את הקטנה"});localStorage.setItem(key,"1")}return}
+ reminderTimer=setTimeout(scheduleReminder,Math.min(delay,2147480000));
 }
-function renderBranchChoices(){
-  const owner=state.user.role==="owner";
-  const currentIds=selectedBranchIds();
-  $("employeeBranchChoices").innerHTML=owner?state.branches.map(b=>'<label class="check-choice"><input type="checkbox" name="employeeBranch" value="'+esc(b.id)+'" '+(currentIds.includes(b.id)?"checked":"")+'><span>'+esc(b.name)+'</span></label>').join(""):state.branches.map(b=>'<span class="branch-tag">'+esc(b.name)+'</span>').join("");
-  $("managerBranchChoices").innerHTML=state.branches.map(b=>'<label class="check-choice"><input type="checkbox" name="managerBranch" value="'+esc(b.id)+'"><span>'+esc(b.name)+'</span></label>').join("");
-  const options=state.branches.map(b=>'<option value="'+esc(b.id)+'">'+esc(b.name)+'</option>').join("");
-  const preferred=state.branch||state.branches[0]?.id||"";
-  ["assignmentBranch","noteBranch","editBranch","defaultsBranch"].forEach(id=>{const el=$(id);const previous=el.value;el.innerHTML=options;el.value=id==="editBranch"&&state.branches.some(b=>b.id===previous)?previous:preferred});
-}
-function populateDefaultEditor(){
-  const branchId=$("defaultsBranch").value||currentBranch()?.id;
-  const weekday=Number($("defaultsWeekday").value),slot=$("defaultsSlot").value;
-  const d=state.defaults.find(x=>x.branch_id===branchId&&Number(x.weekday)===weekday&&x.slot===slot);
-  if(d){$("defaultsStart").value=d.start_time;$("defaultsEnd").value=d.end_time}
-  else{$("defaultsStart").value="";$("defaultsEnd").value=""}
-}
-function renderEmployeeSelects(){
-  const list=state.employees.filter(e=>e.active!==false);
-  const options=list.map(e=>'<option value="'+esc(e.id)+'">'+esc(e.name)+'</option>').join("");
-  $("assignmentEmployee").innerHTML='<option value="">בחירת עובד...</option>'+options;
-  $("editEmployee").innerHTML=options;
-}
-function renderEmployees(){
-  const list=state.employees.filter(e=>e.active!==false);
-  $("employeeList").innerHTML=list.length?list.map(e=>{
-    const branchNames=(e.branches||[]).map(b=>b.name).join(" · ");
-    const activeLink=!!e.linkCreatedAt;
-    return '<article class="employee-card"><div class="employee-card-main"><strong>'+esc(e.name)+'</strong><small>'+esc(e.phone||"אין טלפון")+'</small><span class="employee-branches">'+esc(branchNames)+'</span></div><div class="employee-actions"><button class="mini-btn linkEmployee" data-id="'+esc(e.id)+'">קישור עובד</button>'+(activeLink?'<button class="mini-btn danger revokeEmployee" data-id="'+esc(e.id)+'">ביטול קישור</button>':"")+'</div></article>';
-  }).join(""):'<div class="empty-state">עדיין לא נוספו עובדים לסניף הזה.</div>';
-  document.querySelectorAll(".linkEmployee").forEach(b=>b.onclick=()=>makeEmployeeLink(b.dataset.id));
-  document.querySelectorAll(".revokeEmployee").forEach(b=>b.onclick=()=>revokeEmployeeLink(b.dataset.id));
-}
-function renderSchedule(){
-  renderWeeklyMatrix();
-  const days=Array.from({length:7},(_,i)=>addDays(state.weekStart,i));
-  const branches=state.branch?[state.branch]:state.branches.map(b=>b.id);
-  $("schedule").innerHTML=days.map(date=>{
-    const dayAssignments=state.assignments.filter(a=>a.shift_date===date&&branches.includes(a.branch_id));
-    const noteRows=state.dayNotes.filter(n=>n.note_date===date&&branches.includes(n.branch_id));
-    const cards=dayAssignments.map(a=>{
-      const time=a.slot==="off"?"יום חופש":timeText(a.start_time,a.end_time);
-      return '<article class="shift-card shift-'+esc(a.slot)+'"><div class="shift-card-top"><span class="slot-label">'+esc(SLOT_LABEL[a.slot]||a.slot)+'</span><span class="shift-time">'+time+'</span></div><strong>'+esc(a.employee_name)+'</strong>'+(branches.length>1?'<small>'+esc(a.branch_name)+'</small>':"")+(a.notes?'<p>'+esc(a.notes)+'</p>':"")+'<div class="shift-card-actions"><button class="mini-btn editAssignment" data-id="'+esc(a.id)+'">עריכה</button><button class="mini-btn danger deleteAssignment" data-id="'+esc(a.id)+'" data-version="'+esc(a.version)+'">מחיקה</button></div></article>';
-    }).join("");
-    const notes=noteRows.map(n=>'<div class="day-note-line"><b>'+esc(branchLabel(n.branch_id))+':</b> '+esc(n.text)+'</div>').join("");
-    return '<section class="day-card"><div class="day-card-heading"><div><strong>'+esc(DAY_LABEL[parseDate(date).getDay()])+'</strong><span>'+esc(niceDate(date,{day:"numeric",month:"long"}))+'</span></div><span class="day-count">'+dayAssignments.length+' משמרות</span></div>'+(notes?'<div class="day-note">'+notes+'</div>':"")+'<div class="day-shifts">'+(cards||'<div class="empty-day">אין שיבוצים ליום זה</div>')+'</div></section>';
-  }).join("");
-  document.querySelectorAll(".editAssignment").forEach(b=>b.onclick=()=>openEdit(b.dataset.id));
-  document.querySelectorAll(".deleteAssignment").forEach(b=>b.onclick=()=>deleteAssignment(b.dataset.id,Number(b.dataset.version)));
-  const targetBranch=$("assignmentBranch").value||currentBranch()?.id;
-  $("assignmentDate").value=state.weekStart;
-  $("noteDate").value=state.weekStart;
-  if(targetBranch){const def=timeDefaults(state.weekStart,$("assignmentSlot").value,targetBranch);$("assignmentStart").value=def.start;$("assignmentEnd").value=def.end}
-}
-function renderWeeklyMatrix(){
-  const employees=state.employees.filter(e=>e.active!==false);
-  const days=Array.from({length:7},(_,i)=>addDays(state.weekStart,i));
-  if(!employees.length){$("weeklyMatrix").innerHTML='<div class="empty-state">הוסף עובדים כדי לראות את המטריצה השבועית.</div>';return}
-  let html='<div class="matrix-grid"><div class="matrix-head matrix-employee-head">עובד / יום</div>';
-  days.forEach(date=>{html+='<div class="matrix-head"><strong>'+esc(DAY_LABEL[parseDate(date).getDay()].replace("יום ",""))+'</strong><small>'+esc(niceDate(date,{day:"numeric",month:"numeric"}))+'</small></div>'});
-  employees.forEach(employee=>{
-    html+='<div class="matrix-employee"><strong>'+esc(employee.name)+'</strong><small>'+esc((employee.branches||[]).map(b=>b.name).join(" · "))+'</small></div>';
-    days.forEach(date=>{
-      const rows=state.assignments.filter(a=>a.employee_id===employee.id&&a.shift_date===date&&(state.branch===""||a.branch_id===state.branch));
-      html+='<div class="matrix-cell"><div class="matrix-shifts">'+(rows.length?rows.map(a=>'<span class="matrix-chip matrix-'+esc(a.slot)+'" title="'+esc(a.branch_name)+' · '+esc(SLOT_LABEL[a.slot]||a.slot)+'">'+(state.branch===""?'<b>'+esc(a.branch_name)+'</b> ':"")+esc(SLOT_LABEL[a.slot]||a.slot)+(a.slot==="off"?"":' <bdi dir="ltr">'+esc(a.start_time)+'-'+esc(a.end_time)+'</bdi>')+'</span>').join(""):'<span class="matrix-empty">—</span>')+'</div><button class="matrix-add" data-employee="'+esc(employee.id)+'" data-date="'+date+'" aria-label="הוספת משמרת ל-'+esc(employee.name)+' בתאריך '+date+'">＋</button></div>';
-    });
-  });
-  html+='</div>';
-  $("weeklyMatrix").innerHTML=html;
-  document.querySelectorAll(".matrix-add").forEach(btn=>btn.onclick=()=>{
-    const employee=state.employees.find(e=>e.id===btn.dataset.employee);
-    if(!employee)return;
-    $("assignmentEmployee").value=employee.id;
-    $("assignmentDate").value=btn.dataset.date;
-    const branchId=state.branch||employee.branches?.[0]?.id||state.branches[0]?.id;
-    if(branchId)$("assignmentBranch").value=branchId;
-    $("assignmentSlot").value="morning";updateAssignmentDefaults();
-    $("assignmentForm").scrollIntoView({behavior:"smooth",block:"center"});
-    $("assignmentEmployee").focus();
-  });
-}
-function computeWarnings(){
-  const warnings=[];const current=weekAssignments();const byEmployee={};
-  current.forEach(a=>{if(!byEmployee[a.employee_id])byEmployee[a.employee_id]=[];byEmployee[a.employee_id].push(a)});
-  Object.keys(byEmployee).forEach(id=>{
-    const rows=byEmployee[id],name=rows[0].employee_name;
-    const total=rows.reduce((s,a)=>s+hoursBetween(a.start_time,a.end_time),0);
-    if(total>48)warnings.push({kind:"hours",text:name+" שובץ/ה ל-"+total.toFixed(1)+" שעות השבוע (מעל 48)."});
-  });
-  state.availability.filter(v=>v.available_date>=state.weekStart&&v.available_date<=addDays(state.weekStart,6)).forEach(v=>{
-    const assigned=current.some(a=>a.employee_id===v.employee_id&&a.shift_date===v.available_date);
-    warnings.push({kind:"availability",text:(v.employee_name||"עובד/ת")+" סימן/ה אי-זמינות ב-"+niceDate(v.available_date)+". "+(v.reason||"")+(assigned?" קיימת גם משמרת באותו יום.":"")});
-  });
-  const allDays=state.assignments.filter(a=>a.slot!=="off");
-  const groups={};allDays.forEach(a=>{const key=a.employee_id+"|"+a.shift_date;if(!groups[key])groups[key]=[];groups[key].push(a)});
-  Object.values(groups).forEach(rows=>{
-    rows.sort((a,b)=>a.start_time.localeCompare(b.start_time));
-    for(let i=0;i<rows.length;i++)for(let j=i+1;j<rows.length;j++){
-      if(rows[i].branch_id!==rows[j].branch_id||rows[i].id!==rows[j].id){
-        if(rows[i].shift_date>=state.weekStart&&rows[i].shift_date<=addDays(state.weekStart,6)&&minutes(rows[j].start_time)<minutes(rows[i].end_time))warnings.push({kind:"overlap",text:rows[i].employee_name+" שובץ/ה למשמרות חופפות ב-"+niceDate(rows[i].shift_date)+".",key:rows[i].employee_id+"|"+rows[i].shift_date});
-      }
-    }
-  });
-  const workDays={};allDays.forEach(a=>{if(!workDays[a.employee_id])workDays[a.employee_id]={name:a.employee_name,days:new Set()};workDays[a.employee_id].days.add(a.shift_date)});
-  Object.values(workDays).forEach(emp=>{
-    const sorted=[...emp.days].sort();let run=0,previous="";
-    sorted.forEach(d=>{run=previous&&addDays(previous,1)===d?run+1:1;previous=d;if(run>6&&d>=state.weekStart&&d<=addDays(state.weekStart,6))warnings.push({kind:"streak",text:emp.name+" עובד/ת יותר מ-6 ימים ברצף."})});
-  });
-  const targets=state.branch?[state.branch]:state.branches.map(b=>b.id);
-  for(let i=0;i<7;i++){
-    const date=addDays(state.weekStart,i),weekday=parseDate(date).getDay();
-    for(const branchId of targets){
-      const defs=state.defaults.filter(x=>x.branch_id===branchId&&Number(x.weekday)===weekday);
-      defs.forEach(def=>{
-        const count=state.assignments.filter(a=>a.branch_id===branchId&&a.shift_date===date&&a.slot===def.slot).length;
-        if(count<1)warnings.push({kind:"understaffed",text:branchLabel(branchId)+" · "+niceDate(date)+" · חסר שיבוץ ל"+SLOT_LABEL[def.slot]+"."});
-      });
-    }
-  }
-  state.confirmations.filter(c=>c.week_start===state.weekStart&&c.status==="constraint").forEach(c=>warnings.push({kind:"constraint",text:c.employee_name+" שלח/ה אילוץ: "+(c.note||"ללא פירוט")}));
-  return warnings;
-}
-function renderWarnings(){
-  const warnings=computeWarnings();$("metricAlerts").textContent=warnings.length;
-  $("alertsList").innerHTML=warnings.length?warnings.map(w=>'<div class="alert-row"><span class="alert-icon">!</span><span>'+esc(w.text)+'</span></div>').join(""):'<div class="success-state">✓ אין התראות פתוחות בשבוע הנבחר.</div>';
-  const rows=weekAssignments(),ids=new Set(rows.map(a=>a.employee_id)),hours=rows.reduce((s,a)=>s+hoursBetween(a.start_time,a.end_time),0);
-  $("metricShifts").textContent=rows.length;$("metricPeople").textContent=ids.size;$("metricHours").textContent=hours.toFixed(1);
-}
-function renderConfirmations(){
-  const rows=state.employees.filter(e=>e.active!==false);
-  $("confirmationsList").innerHTML=rows.length?rows.map(e=>{
-    const c=state.confirmations.find(x=>x.employee_id===e.id&&x.week_start===state.weekStart);
-    const status=c?.status||"not_sent",label=status==="confirmed"?"אישר":status==="constraint"?"יש אילוץ":status==="sent"?"נשלח":"לא נשלח";
-    return '<div class="confirm-row"><div><strong>'+esc(e.name)+'</strong><small>'+(c?.note?esc(c.note):"סטטוס: "+label)+'</small></div><span class="status status-'+status+'">'+label+'</span></div>';
-  }).join(""):'<div class="empty-state">אין עובדים ברשימה.</div>';
-}
-function renderAudit(){
-  $("auditList").innerHTML=state.audit.length?state.audit.slice(0,15).map(a=>{
-    const dt=a.created_at?new Date(a.created_at.replace(" ","T")+"Z").toLocaleString("he-IL"):"";
-    const actor=a.actor_type==="employee"?"עובד":"מנהל";
-    const label=a.action==="assignment.create"?"נוספה משמרת":a.action==="assignment.update"?"עודכנה משמרת":a.action==="assignment.delete"?"נמחקה משמרת":a.action==="assignment.copy"?"הועתקה משמרת":a.action==="employee.create"?"נוסף עובד":a.action==="confirmation.confirmed"?"עובד אישר":a.action==="confirmation.constraint"?"נרשם אילוץ":a.action==="assignment.undo"?"בוטל שינוי":a.action;
-    return '<div class="audit-row"><span class="audit-dot"></span><div><strong>'+esc(label)+'</strong><small>'+esc(a.actor_name||actor)+' · '+esc(dt)+'</small></div></div>';
-  }).join(""):'<div class="empty-state">אין עדיין שינויים מתועדים.</div>';
-}
-async function loadManagers(){
-  const d=await auth({action:"listManagers"}),by={};
-  (d.managers||[]).forEach(m=>{if(!by[m.id])by[m.id]={...m,branches:[]};if(m.branch_name)by[m.id].branches.push(m.branch_name)});
-  $("managerList").innerHTML=Object.values(by).length?Object.values(by).map(m=>'<div class="manager-row"><strong>'+esc(m.name)+'</strong><small>'+esc(m.email)+'</small><span>'+esc(m.branches.join(" · "))+'</span></div>').join(""):'<div class="empty-state">עדיין לא נוצרו מנהלי סניפים.</div>';
-}
-function openEdit(id){
-  const a=state.assignments.find(x=>x.id===id);if(!a)return;
-  $("editId").value=a.id;$("editVersion").value=a.version;$("editBranch").value=a.branch_id;$("editEmployee").value=a.employee_id;$("editDate").value=a.shift_date;
-  $("editSlot").value=a.slot;$("editStart").value=a.start_time;$("editEnd").value=a.end_time;$("editNotes").value=a.notes||"";
-  $("editTimes").hidden=a.slot==="off";$("editModal").hidden=false;setError("editError","");
-}
-async function deleteAssignment(id,version){
-  if(!confirm("למחוק את המשמרת? הפעולה תישמר בהיסטוריית השינויים."))return;
-  try{await api({action:"deleteAssignment",id,version});await loadData()}catch(e){alert(e.message);await loadData().catch(()=>{})}
-}
-async function makeEmployeeLink(id){
-  const e=state.employees.find(x=>x.id===id);if(!e)return;
-  try{
-    const d=await api({action:"createEmployeeLink",employeeId:id});state.currentEmployee=e;state.currentLink=d;
-    $("linkEmployeeName").textContent="קישור אישי עבור "+e.name;$("employeeLinkUrl").value=d.url;
-    $("linkModal").hidden=false;await loadData();
-  }catch(err){alert(err.message)}
-}
-async function revokeEmployeeLink(id){
-  if(!confirm("לבטל את הקישור האישי? העובד יאבד גישה מיד."))return;
-  try{await api({action:"revokeEmployeeLink",employeeId:id});await loadData();alert("הקישור בוטל.")}catch(e){alert(e.message)}
-}
-function employeeMessage(){return "שלום "+(state.currentEmployee?.name||"")+", זה הקישור האישי שלך לצפייה במשמרות ולאישור הסידור: "+(state.currentLink?.url||"")}
-async function markEmployeeSent(){
-  const week=state.weekStart,branches=state.currentEmployee?.branches||[];
-  const b=branches.some(x=>x.id===state.branch)?state.branch:(branches[0]?.id);
-  if(b)try{await api({action:"markSent",employeeId:state.currentEmployee.id,weekStart:week,branchId:b});const old=state.confirmations.find(x=>x.employee_id===state.currentEmployee.id&&x.week_start===week);if(old)old.status=old.status==="confirmed"?"confirmed":"sent";else state.confirmations.push({employee_id:state.currentEmployee.id,employee_name:state.currentEmployee.name,week_start:week,status:"sent",note:""});renderConfirmations()}catch{}
-}
-function attachEvents(){
-  $("loginForm").onsubmit=async e=>{e.preventDefault();setError("loginError","");try{const d=await auth({action:"login",email:$("loginEmail").value,password:$("loginPassword").value});state.user=d.user;await afterLogin()}catch(x){setError("loginError",x.message)}};
-  $("setupForm").onsubmit=async e=>{e.preventDefault();setError("setupError","");try{const d=await auth({action:"setup",setupSecret:$("setupSecret").value,name:$("ownerName").value,email:$("ownerEmail").value,password:$("ownerPassword").value});state.user=d.user;await afterLogin()}catch(x){setError("setupError",x.message)}};
-  $("changePasswordForm").onsubmit=async e=>{e.preventDefault();setError("passwordError","");if($("newPassword").value!==$("confirmPassword").value){setError("passwordError","הסיסמאות החדשות אינן תואמות.");return}try{await auth({action:"changePassword",currentPassword:$("currentPassword").value,newPassword:$("newPassword").value});state.user.mustChangePassword=false;await loadData();showOnly("appShell")}catch(x){setError("passwordError",x.message)}};
-  $("logoutBtn").onclick=async()=>{try{await auth({action:"logout"})}catch{}location.href="/"};
-  $("refreshBtn").onclick=()=>loadData().catch(e=>alert(e.message));
-  $("branchSelect").onchange=()=>{state.branch=$("branchSelect").value;loadData().catch(e=>alert(e.message))};
-  $("weekDate").onchange=()=>{state.weekStart=sunday($("weekDate").value);loadData().catch(e=>alert(e.message))};
-  $("assignmentDate").onchange=()=>updateAssignmentDefaults();
-  $("assignmentBranch").onchange=()=>updateAssignmentDefaults();
-  $("assignmentSlot").onchange=()=>{const off=$("assignmentSlot").value==="off";$("assignmentTimes").hidden=off;if(!off)updateAssignmentDefaults()};
-  ["defaultsBranch","defaultsWeekday","defaultsSlot"].forEach(id=>$(id).onchange=populateDefaultEditor);
-  $("defaultsForm").onsubmit=async e=>{e.preventDefault();setError("defaultsError","");try{await api({action:"updateScheduleDefault",branchId:$("defaultsBranch").value,weekday:Number($("defaultsWeekday").value),slot:$("defaultsSlot").value,startTime:$("defaultsStart").value,endTime:$("defaultsEnd").value});await loadData();setError("defaultsError","השעות נשמרו לסניף הנבחר.")}catch(x){setError("defaultsError",x.message)}};
-  $("assignmentForm").onsubmit=async e=>{e.preventDefault();setError("assignmentError","");const branchId=$("assignmentBranch").value;if(!branchId){setError("assignmentError","בחר סניף לפני הוספת משמרת.");return}try{await api({action:"addAssignment",branchId:branchId,employeeId:$("assignmentEmployee").value,date:$("assignmentDate").value,slot:$("assignmentSlot").value,startTime:$("assignmentStart").value,endTime:$("assignmentEnd").value,notes:$("assignmentNotes").value});$("assignmentNotes").value="";await loadData()}catch(x){setError("assignmentError",x.message)}};
-  $("employeeForm").onsubmit=async e=>{e.preventDefault();setError("employeeError","");const ids=state.user.role==="owner"?[...document.querySelectorAll('input[name="employeeBranch"]:checked')].map(x=>x.value):state.branches.map(b=>b.id);try{await api({action:"addEmployee",name:$("employeeName").value,phone:$("employeePhone").value,branchIds:ids});$("employeeName").value="";$("employeePhone").value="";await loadData()}catch(x){setError("employeeError",x.message)}};
-  $("managerForm").onsubmit=async e=>{e.preventDefault();setError("managerError","");const branchIds=[...document.querySelectorAll('input[name="managerBranch"]:checked')].map(x=>x.value);try{await auth({action:"createManager",name:$("managerName").value,email:$("managerEmail").value,password:$("managerPassword").value,branchIds});$("managerName").value="";$("managerEmail").value="";$("managerPassword").value="";document.querySelectorAll('input[name="managerBranch"]').forEach(x=>x.checked=false);await loadManagers()}catch(x){setError("managerError",x.message)}};
-  $("editSlot").onchange=()=>{$("editTimes").hidden=$("editSlot").value==="off";if(!$("editTimes").hidden){const def=timeDefaults($("editDate").value,$("editSlot").value,$("editBranch").value);$("editStart").value=def.start;$("editEnd").value=def.end}};
-  $("editForm").onsubmit=async e=>{e.preventDefault();setError("editError","");const branch=currentBranch();try{await api({action:"updateAssignment",id:$("editId").value,version:Number($("editVersion").value),employeeId:$("editEmployee").value,date:$("editDate").value,slot:$("editSlot").value,startTime:$("editStart").value,endTime:$("editEnd").value,notes:$("editNotes").value,branchId:$("editBranch").value});$("editModal").hidden=true;await loadData()}catch(x){setError("editError",x.message)}};
-  $("closeEditBtn").onclick=()=>$("editModal").hidden=true;
-  $("closeLinkBtn").onclick=()=>$("linkModal").hidden=true;
-  $("copyLinkBtn").onclick=async()=>{try{await navigator.clipboard.writeText($("employeeLinkUrl").value);alert("הקישור הועתק.")}catch{ $("employeeLinkUrl").select();document.execCommand("copy");alert("הקישור הועתק.")}};
-  $("sendWhatsAppBtn").onclick=async()=>{await markEmployeeSent();const phone=state.currentEmployee?.phone||"";const href=phone?"https://wa.me/"+phone+"?text="+encodeURIComponent(employeeMessage()):"https://wa.me/?text="+encodeURIComponent(employeeMessage());window.open(href,"_blank","noopener")};
-  $("sendSmsBtn").onclick=async()=>{await markEmployeeSent();const phone=state.currentEmployee?.phone||"";if(!phone){alert("לא הוגדר לעובד מספר טלפון.");return}location.href="sms:+"+phone+"?&body="+encodeURIComponent(employeeMessage())};
-  $("dayNoteForm").onsubmit=async e=>{e.preventDefault();setError("noteError","");const b=$("noteBranch").value;if(!b){setError("noteError","בחר סניף מסוים כדי לשמור הערה.");return}try{await api({action:"setDayNote",branchId:b,date:$("noteDate").value,text:$("noteText").value});$("noteText").value="";await loadData()}catch(x){setError("noteError",x.message)}};
-  $("copyWeekBtn").onclick=async()=>{const b=currentBranch();if(!b){alert("בחר סניף מסוים כדי להעתיק שבוע קודם.");return}if(!confirm("להעתיק את השיבוצים מהשבוע הקודם? ימולאו רק משבצות ריקות."))return;try{const d=await api({action:"copyPreviousWeek",branchId:b.id,weekStart:state.weekStart});alert("הועתקו "+d.copied+" משמרות. "+d.skipped+" דולגו כי כבר קיים שיבוץ.");await loadData()}catch(x){alert(x.message)}};
-  $("undoBtn").onclick=async()=>{const b=currentBranch();if(!b){alert("בחר סניף מסוים.");return}if(!confirm("לבטל את שינוי השיבוץ האחרון בסניף?"))return;try{await api({action:"undoLast",branchId:b.id});await loadData()}catch(x){alert(x.message)}};
-  $("csvBtn").onclick=downloadCsv;
-  $("monthCsvBtn").onclick=()=>downloadMonthCsv().catch(e=>alert(e.message));
-  $("printBtn").onclick=()=>{preparePrintBoard();window.print()};
-  window.onafterprint=()=>{$("printBoard").hidden=true};
-  $("whatsappTextBtn").onclick=async()=>{try{await navigator.clipboard.writeText(makeWeekText());alert("סידור השבוע הועתק. אפשר להדביק בקבוצת הוואטסאפ.")}catch{alert("לא ניתן להעתיק אוטומטית במכשיר הזה.")}};
-}
-function updateAssignmentDefaults(){
-  const off=$("assignmentSlot").value==="off";$("assignmentTimes").hidden=off;if(off)return;
-  const date=$("assignmentDate").value||state.weekStart,branchId=$("assignmentBranch").value||currentBranch()?.id,def=timeDefaults(date,$("assignmentSlot").value,branchId);
-  $("assignmentStart").value=def.start;$("assignmentEnd").value=def.end;
-}
-function makeWeekText(){
-  const lines=["סידור עבודה · "+(state.branch?branchLabel(state.branch):"כל הסניפים"),"שבוע החל מ-"+niceDate(state.weekStart,{day:"numeric",month:"long",year:"numeric"})];
-  for(let i=0;i<7;i++){const date=addDays(state.weekStart,i);const rows=state.assignments.filter(a=>a.shift_date===date&&(state.branch===""||a.branch_id===state.branch));lines.push("",DAY_LABEL[parseDate(date).getDay()]+" "+niceDate(date));rows.forEach(a=>lines.push((state.branch?"":"["+a.branch_name+"] ") + a.employee_name+" · "+(SLOT_LABEL[a.slot]||a.slot)+" "+(a.slot==="off"?"יום חופש":a.start_time+"-"+a.end_time)));if(!rows.length)lines.push("אין שיבוצים")}
-  return lines.join("\n");
-}
-function downloadCsv(){
-  const rows=weekAssignments(),map={};
-  rows.forEach(a=>{const key=a.employee_id+"|"+a.branch_id;if(!map[key])map[key]={name:a.employee_name,branch:a.branch_name,hours:0,days:new Set()};map[key].hours+=hoursBetween(a.start_time,a.end_time);map[key].days.add(a.shift_date)});
-  const quote=x=>'"'+String(x??"").replace(/"/g,'""')+'"';
-  const data=[["שם העובד","סניף","שעות מתוכננות","ימי עבודה"],...Object.values(map).sort((a,b)=>a.name.localeCompare(b.name,"he")).map(e=>[e.name,e.branch,e.hours.toFixed(2),e.days.size])];
-  const csv="\uFEFF"+data.map(r=>r.map(quote).join(",")).join("\r\n");
-  const blob=new Blob([csv],{type:"text/csv;charset=utf-8;"}),url=URL.createObjectURL(blob),a=document.createElement("a");
-  a.href=url;a.download="bereshit-weekly-hours-"+state.weekStart+".csv";a.click();URL.revokeObjectURL(url);
-}
-async function downloadMonthCsv(){
-  const month=state.weekStart.slice(0,7),parts=month.split("-").map(Number);
-  const from=month+"-01",to=localDate(new Date(parts[0],parts[1],0,12));
-  const d=await api({action:"load",branch:state.branch,from,to});
-  const groups={};
-  (d.assignments||[]).filter(a=>a.slot!=="off").forEach(a=>{
-    const key=a.employee_id+"|"+a.branch_id;
-    if(!groups[key])groups[key]={name:a.employee_name,branch:a.branch_name,hours:0,days:new Set()};
-    groups[key].hours+=hoursBetween(a.start_time,a.end_time);groups[key].days.add(a.shift_date);
-  });
-  const q=x=>'"'+String(x??"").replace(/"/g,'""')+'"';
-  const rows=[["שם העובד","סניף","שעות מתוכננות","ימי עבודה"],...Object.values(groups).sort((a,b)=>a.name.localeCompare(b.name,"he")).map(x=>[x.name,x.branch,x.hours.toFixed(2),x.days.size])];
-  const blob=new Blob(["\\uFEFF"+rows.map(row=>row.map(q).join(",")).join("\\r\\n")],{type:"text/csv;charset=utf-8;"});
-  const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="bereshit-monthly-hours-"+month+".csv";a.click();URL.revokeObjectURL(url);
-}
-function preparePrintBoard(){
-  const branches=state.branch?state.branches.filter(b=>b.id===state.branch):state.branches;
-  const days=Array.from({length:7},(_,i)=>addDays(state.weekStart,i));
-  let html='<header class="print-header"><p>קליית בראשית · COFFEE CHAMPIONS</p><h1>סידור עבודה שבועי</h1><span>שבוע החל מ-'+esc(niceDate(state.weekStart,{day:"numeric",month:"long",year:"numeric"}))+'</span></header>';
-  html+='<div class="print-branches">';
-  branches.forEach(branch=>{
-    html+='<section class="print-branch"><h2>'+esc(branch.name)+'</h2>';
-    days.forEach(date=>{
-      const rows=state.assignments.filter(a=>a.branch_id===branch.id&&a.shift_date===date);
-      html+='<div class="print-day"><strong>'+esc(DAY_LABEL[parseDate(date).getDay()])+' · '+esc(niceDate(date,{day:"numeric",month:"numeric"}))+'</strong>';
-      if(rows.length)html+='<ul>'+rows.map(a=>'<li><b>'+esc(a.employee_name)+'</b> · '+esc(SLOT_LABEL[a.slot]||a.slot)+' · '+(a.slot==="off"?"חופש":'<bdi dir="ltr">'+esc(a.start_time)+' - '+esc(a.end_time)+'</bdi>')+(a.notes?' · '+esc(a.notes):"")+'</li>').join("")+'</ul>';
-      else html+='<span class="print-empty">אין שיבוצים</span>';
-      const note=state.dayNotes.find(n=>n.branch_id===branch.id&&n.note_date===date);
-      if(note)html+='<p class="print-note">'+esc(note.text)+'</p>';
-      html+='</div>';
-    });
-    html+='</section>';
-  });
-  html+='</div><footer class="print-footer">הופק ממערכת המשמרות של בראשית</footer>';
-  $("printBoard").innerHTML=html;$("printBoard").hidden=false;
-}
-async function afterLogin(){
-  if(state.user.mustChangePassword){showOnly("passwordShell");return}
-  await loadData();showOnly("appShell");
-}
-async function initAuth(){
-  const worker=new URLSearchParams(location.search).get("worker");
-  if(worker){state.workerToken=worker;await initWorker();return}
-  try{
-    const r=await fetch("/api/auth",{cache:"no-store"}),d=await r.json();
-    if(!r.ok)throw new Error(d.error||"לא ניתן לבדוק את מצב ההתחברות.");
-    if(d.authenticated){state.user=d.user;await afterLogin();return}
-    showOnly("authShell");
-    $("setupForm").hidden=!d.setupRequired;$("loginForm").hidden=!!d.setupRequired;
-    $("authTitle").textContent=d.setupRequired?"הקמת חשבון בעלים":"כניסה למערכת";
-    $("authSub").textContent=d.setupRequired?"הקמה ראשונית מאובטחת של המערכת":"מערכת ניהול המשמרות של הרשת";
-  }catch(e){showOnly("authShell");$("loginForm").hidden=false;setError("loginError","לא ניתן להתחבר לשרת. בדוק שהפריסה הושלמה ושחיבור D1 בשם DB פעיל.")}
-}
-function renderWorkerSchedule(data){
-  state.workerAvailability=data.availability||[];
-  $("workerName").textContent="שלום "+data.employee.name;
-  const days=Array.from({length:7},(_,i)=>addDays(state.workerWeekStart,i));
-  $("workerWeekLabel").textContent=niceDate(state.workerWeekStart,{day:"numeric",month:"short"})+" - "+niceDate(addDays(state.workerWeekStart,6),{day:"numeric",month:"short"});
-  $("workerSchedule").innerHTML=days.map(date=>{
-    const rows=data.shifts.filter(a=>a.shift_date===date);
-    return '<article class="worker-day"><div class="worker-day-title"><strong>'+esc(DAY_LABEL[parseDate(date).getDay()])+'</strong><span>'+esc(niceDate(date,{day:"numeric",month:"long"}))+'</span></div>'+(rows.length?rows.map(a=>'<div class="worker-shift"><strong>'+esc(a.branch_name)+' · '+esc(SLOT_LABEL[a.slot]||a.slot)+'</strong>'+(a.slot==="off"?'<span>יום חופש</span>':'<bdi dir="ltr">'+esc(a.start_time)+' - '+esc(a.end_time)+'</bdi>')+(a.notes?'<small>'+esc(a.notes)+'</small>':"")+'</div>').join(""):'<div class="empty-day">אין משמרת מתוכננת</div>');
-  }).join("");
-  $("workerAvailabilityDays").innerHTML=days.map(date=>'<label class="day-check"><input type="checkbox" value="'+date+'" '+(data.availability.some(a=>a.available_date===date)?"checked":"")+'><span>'+esc(DAY_LABEL[parseDate(date).getDay()].replace("יום ",""))+'<small>'+esc(niceDate(date,{day:"numeric",month:"numeric"}))+'</small></span></label>').join("");
-  const c=data.confirmation;
-  $("workerConfirmBtn").textContent=c?.status==="confirmed"?"✓ הסידור אושר":"✓ אני מאשר/ת את הסידור";
-  $("workerFeedback").textContent=c?.status==="constraint"?"המנהל קיבל את האילוץ ששלחת.":c?.status==="confirmed"?"האישור שלך נשמר.":"";
-}
-state.workerWeekStart=sunday(localDate(new Date()));
-async function workerLoad(){
-  const from=state.workerWeekStart,to=addDays(from,6);
-  const data=await api({action:"employeeView",token:state.workerToken,from,to,weekStart:from});
-  renderWorkerSchedule(data);
-}
-async function initWorker(){
-  showOnly("workerShell");
-  try{await workerLoad()}catch(e){$("workerSchedule").innerHTML='<div class="alert-row">'+esc(e.message)+'</div>';$("workerName").textContent="קישור לא תקף"}
-  $("workerPrevWeek").onclick=()=>{state.workerWeekStart=addDays(state.workerWeekStart,-7);workerLoad().catch(e=>alert(e.message))};
-  $("workerNextWeek").onclick=()=>{state.workerWeekStart=addDays(state.workerWeekStart,7);workerLoad().catch(e=>alert(e.message))};
-  $("workerConfirmBtn").onclick=async()=>{try{await api({action:"employeeConfirm",token:state.workerToken,weekStart:state.workerWeekStart,status:"confirmed"});$("workerFeedback").textContent="האישור נשמר ונשלח למנהל.";await workerLoad()}catch(e){$("workerFeedback").textContent=e.message}};
-  $("workerConstraintBtn").onclick=async()=>{const allDates=[...document.querySelectorAll("#workerAvailabilityDays input")].map(x=>x.value),dates=[...document.querySelectorAll("#workerAvailabilityDays input:checked")].map(x=>x.value),clearDates=allDates.filter(x=>!dates.includes(x)&&state.workerAvailability.some(a=>a.available_date===x)),reason=$("workerConstraintNote").value.trim();if(!dates.length&&!clearDates.length&&!reason){$("workerFeedback").textContent="סמן יום שאינך זמין או כתוב את פירוט האילוץ.";return}try{if(dates.length||clearDates.length)await api({action:"employeeAvailability",token:state.workerToken,dates,clearDates,reason});await api({action:"employeeConfirm",token:state.workerToken,weekStart:state.workerWeekStart,status:dates.length||reason?"constraint":"confirmed",note:reason||("ימים לא זמינים: "+dates.join(", "))});$("workerFeedback").textContent="האילוץ נשמר ונשלח למנהל.";await workerLoad()}catch(e){$("workerFeedback").textContent=e.message}};
-}
-attachEvents();
-initAuth().catch(e=>{showOnly("authShell");setError("loginError",e.message)});
+$("enableReminderBtn").onclick=async()=>{
+ if(!("Notification" in window)){alert("הדפדפן הזה לא תומך בהתראות. נסו להוסיף את האתר למסך הבית ולפתוח משם.");return}
+ try{const p=await Notification.requestPermission();$("reminderStatus").textContent=p==="granted"?"התראות הופעלו. יש להשאיר את האתר פתוח כדי שהתזכורת תפעל.":"לא אושרה הרשאה להתראות";scheduleReminder()}catch(e){$("reminderStatus").textContent="לא ניתן להפעיל התראות במכשיר הזה"}
+};
+document.querySelectorAll("[data-diaper]").forEach(b=>b.onclick=()=>{diaperType=b.dataset.diaper;document.querySelectorAll("[data-diaper]").forEach(x=>x.classList.toggle("active",x===b))});
+$("diaperAt").value=localValue();
+$("diaperForm").onsubmit=async e=>{e.preventDefault();try{await diaperApi("add",{changedAt:$("diaperAt").value,diaperType,notes:$("diaperNotes").value});const r=await diaperApi("load");diapers=r.diapers||[];$("diaperAt").value=localValue();$("diaperNotes").value="";renderDiapers()}catch(err){alert(err.message)}};
+
+function durationText(ms){const n=Math.max(0,Math.floor(ms/60000)),h=Math.floor(n/60),m=n%60;return h?h+" שעות ו־"+m+" דקות":m+" דקות"}
+function renderHistory(){$("feedCount").textContent=feeds.length;$("feedHistory").innerHTML=feeds.length?feeds.map(f=>{const d=new Date(f.fedAt),day=d.toLocaleDateString("he-IL",{weekday:"long",day:"numeric",month:"long"});const meta=[f.feedType,f.amountMl?f.amountMl+" מ״ל":"",f.durationMinutes?f.durationMinutes+" דקות":"",f.side||""].filter(Boolean).join(" · ");return '<article class="feed-row"><div class="timeline-dot"></div><div class="feed-main"><div class="feed-row-top"><strong>'+timeLabel(f.fedAt)+'</strong><span>'+day+'</span></div><div class="feed-meta">'+esc(meta)+'</div>'+(f.nextDueAt?'<div class="feed-next">הבאה: '+dateLabel(f.nextDueAt)+'</div>':'')+(f.notes?'<div class="feed-notes">'+esc(f.notes)+'</div>':'')+'</div><div class="feed-actions"><button type="button" data-edit="'+f.id+'">עריכה</button><button type="button" class="delete-btn" data-delete="'+f.id+'">מחיקה</button></div></article>'}).join(""):'<div class="empty-history">כאן יופיעו ההאכלות שתשמרו</div>';document.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>openEdit(feeds.find(f=>f.id===b.dataset.edit)));document.querySelectorAll("[data-delete]").forEach(b=>b.onclick=async()=>{if(!confirm("למחוק את רישום ההאכלה?"))return;try{await api("delete",{id:b.dataset.delete});await load();render()}catch(e){alert(e.message)}})}
+function setType(t){feedType=t;document.querySelectorAll("[data-type]").forEach(b=>b.classList.toggle("active",b.dataset.type===t));$("bottleFields").classList.toggle("hidden",t!=="בקבוק");$("nursingFields").classList.toggle("hidden",t!=="הנקה")}
+function openEdit(f){if(!f)return;$("editId").value=f.id;$("editFedAt").value=f.fedAt||"";$("editType").value=f.feedType;$("editAmount").value=f.amountMl||"";$("editDuration").value=f.durationMinutes||"";$("editSide").value=f.side||"";$("editNext").value=f.nextDueAt||"";$("editNotes").value=f.notes||"";$("editModal").classList.remove("hidden")}
+function closeEdit(){$("editModal").classList.add("hidden")}
+$("quickFeedBtn").onclick=async()=>{const btn=$("quickFeedBtn");btn.disabled=true;btn.textContent="שומר…";try{await api("add",{fedAt:localValue(),feedType:"רישום מהיר",notes:""});await load();render()}catch(e){alert(e.message)}finally{btn.disabled=false;btn.textContent="🍼 רישום האכלה עכשיו"}};
+$("themeBtn").onclick=()=>{const dark=document.documentElement.dataset.theme!=="dark";document.documentElement.dataset.theme=dark?"dark":"light";localStorage.setItem("babyTheme",dark?"dark":"light");$("themeBtn").textContent=dark?"☀":"☾"};
+document.documentElement.dataset.theme=localStorage.getItem("babyTheme")||"light";$("themeBtn").textContent=document.documentElement.dataset.theme==="dark"?"☀":"☾";
+document.querySelectorAll("[data-type]").forEach(b=>b.onclick=()=>setType(b.dataset.type));setType("בקבוק");$("fedAt").value=localValue();
+$("feedForm").onsubmit=async e=>{e.preventDefault();const payload={fedAt:$("fedAt").value,feedType,amountMl:feedType==="בקבוק"?$("amountMl").value:"",durationMinutes:feedType==="הנקה"?$("durationMinutes").value:"",side:feedType==="הנקה"?$("side").value:"",nextDueAt:$("feedNextDue").value,notes:$("notes").value};try{await api("add",payload);if(payload.nextDueAt)nextDue=payload.nextDueAt;await load();render();$("feedForm").reset();$("fedAt").value=localValue();$("feedNextDue").value="";$("notes").value="";$("amountMl").value="";$("durationMinutes").value="";$("side").value="";setType("בקבוק")}catch(err){alert(err.message)}};
+$("saveNextBtn").onclick=async()=>{try{const d=await api("setNext",{nextDueAt:$("nextDueInput").value});nextDue=d.nextDueAt||"";renderNext()}catch(e){alert(e.message)}};
+$("editForm").onsubmit=async e=>{e.preventDefault();const payload={id:$("editId").value,fedAt:$("editFedAt").value,feedType:$("editType").value,amountMl:$("editAmount").value,durationMinutes:$("editDuration").value,side:$("editSide").value,nextDueAt:$("editNext").value,notes:$("editNotes").value};try{await api("update",payload);if(payload.nextDueAt)nextDue=payload.nextDueAt;await load();render();closeEdit()}catch(err){alert(err.message)}};
+$("closeEdit").onclick=closeEdit;$("editModal").addEventListener("click",e=>{if(e.target===$("editModal"))closeEdit()});
+$("tracker").classList.remove("hidden");
+load().then(render).catch(e=>{alert("לא הצלחנו לטעון את המעקב: "+e.message)});
+setInterval(()=>{renderNext();scheduleReminder()},15000);
