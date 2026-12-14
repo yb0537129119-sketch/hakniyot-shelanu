@@ -43,8 +43,61 @@ function renderApp(){
   const all=state.user.role==="owner";
   $("branchSelect").disabled=state.user.role!=="owner"&&state.branches.length<=1;
   $("copyWeekBtn").disabled=!state.branch;
-  renderBranchChoices();renderEmployees();renderEmployeeSelects();renderSchedule();renderWarnings();renderConfirmations();renderAudit();
+  renderBranchTabs();renderBranchChoices();renderEmployees();renderEmployeeSelects();renderSchedule();renderWarnings();renderConfirmations();renderAudit();
   if(all)loadManagers().catch(()=>{});
+}
+function renderBranchTabs(){
+  const options=[{id:"",name:"כל הסניפים"},...state.branches];
+  $("branchTabs").innerHTML=options.map(b=>'<button type="button" class="branch-tab '+(state.branch===b.id?"active":"")+'" data-branch="'+esc(b.id)+'">'+esc(b.name)+'</button>').join("");
+  document.querySelectorAll(".branch-tab").forEach(btn=>btn.onclick=()=>{
+    if(state.branch===btn.dataset.branch)return;
+    state.branch=btn.dataset.branch;$("branchSelect").value=state.branch;
+    loadData().catch(e=>alert(e.message));
+  });
+}
+function setScheduleView(mode){
+  const table=mode!=="day";
+  $("weeklyMatrix").hidden=!table;$("schedule").hidden=table;
+  $("matrixViewBtn").classList.toggle("btn-soft",table);
+  $("matrixViewBtn").classList.toggle("btn-ghost",!table);
+  $("dayViewBtn").classList.toggle("btn-soft",!table);
+  $("dayViewBtn").classList.toggle("btn-ghost",table);
+}
+function renderWeeklyMatrix(){
+  const days=Array.from({length:7},(_,i)=>addDays(state.weekStart,i));
+  const employees=state.employees.filter(e=>e.active!==false);
+  const visibleBranchIds=state.branch?[state.branch]:state.branches.map(b=>b.id);
+  if(!employees.length){$("weeklyMatrix").innerHTML='<div class="empty-state">עדיין לא הוגדרו עובדים בסניף הזה.</div>';return}
+  let html='<div class="roster-matrix"><div class="roster-cell roster-head roster-employee-head">עובד</div>';
+  days.forEach(date=>{const d=parseDate(date);html+='<div class="roster-cell roster-head"><strong>'+esc(DAY_LABEL[d.getDay()].replace("יום ",""))+'</strong><small>'+esc(niceDate(date,{day:"numeric",month:"numeric"}))+'</small></div>'});
+  html+='<div class="roster-cell roster-head roster-hours-head">שעות</div>';
+  employees.forEach(employee=>{
+    const shifts=state.assignments.filter(a=>a.employee_id===employee.id&&a.shift_date>=state.weekStart&&a.shift_date<=addDays(state.weekStart,6)&&visibleBranchIds.includes(a.branch_id));
+    const total=shifts.filter(a=>a.slot!=="off").reduce((sum,a)=>sum+hoursBetween(a.start_time,a.end_time),0);
+    html+='<div class="roster-cell roster-employee"><strong>'+esc(employee.name)+'</strong><small>'+esc((employee.branches||[]).filter(b=>visibleBranchIds.includes(b.id)).map(b=>b.name).join(" · "))+'</small></div>';
+    days.forEach(date=>{
+      const rows=shifts.filter(a=>a.shift_date===date).sort((a,b)=>a.start_time.localeCompare(b.start_time));
+      const chips=rows.map(a=>{
+        const label=SLOT_LABEL[a.slot]||a.slot;
+        const time=a.slot==="off"?"חופש":a.start_time+"-"+a.end_time;
+        return '<button type="button" class="roster-shift roster-'+esc(a.slot)+'" data-edit="'+esc(a.id)+'" title="עריכת משמרת">'+(state.branch===""?'<b class="roster-branch">'+esc(a.branch_name)+'</b>':"")+'<strong>'+esc(label)+'</strong>'+(a.slot==="off"?"":'<bdi dir="ltr">'+esc(time)+'</bdi>')+'</button>';
+      }).join("");
+      html+='<div class="roster-cell roster-day-cell"><div class="roster-day-shifts">'+(chips||'<span class="roster-empty">＋</span>')+'</div><button type="button" class="roster-add" data-employee="'+esc(employee.id)+'" data-date="'+date+'" aria-label="הוספת משמרת">＋</button></div>';
+    });
+    html+='<div class="roster-cell roster-hours">'+total.toFixed(1)+'</div>';
+  });
+  html+='</div>';
+  $("weeklyMatrix").innerHTML=html;
+  document.querySelectorAll(".roster-shift").forEach(btn=>btn.onclick=()=>openEdit(btn.dataset.edit));
+  document.querySelectorAll(".roster-add").forEach(btn=>btn.onclick=()=>{
+    const employee=state.employees.find(e=>e.id===btn.dataset.employee);if(!employee)return;
+    $("assignmentEmployee").value=employee.id;$("assignmentDate").value=btn.dataset.date;
+    const preferred=state.branch||employee.branches?.[0]?.id||state.branches[0]?.id;
+    if(preferred)$("assignmentBranch").value=preferred;
+    $("assignmentSlot").value="morning";updateAssignmentDefaults();
+    $("assignmentForm").scrollIntoView({behavior:"smooth",block:"center"});
+  });
+  setScheduleView(state.scheduleView||"table");
 }
 function renderBranchChoices(){
   const owner=state.user.role==="owner";
@@ -72,6 +125,7 @@ function renderEmployees(){
   document.querySelectorAll(".revokeEmployee").forEach(b=>b.onclick=()=>revokeEmployeeLink(b.dataset.id));
 }
 function renderSchedule(){
+  renderWeeklyMatrix();
   const days=Array.from({length:7},(_,i)=>addDays(state.weekStart,i));
   const branches=state.branch?[state.branch]:state.branches.map(b=>b.id);
   $("schedule").innerHTML=days.map(date=>{
@@ -190,6 +244,8 @@ function attachEvents(){
   $("changePasswordForm").onsubmit=async e=>{e.preventDefault();setError("passwordError","");if($("newPassword").value!==$("confirmPassword").value){setError("passwordError","הסיסמאות החדשות אינן תואמות.");return}try{await auth({action:"changePassword",currentPassword:$("currentPassword").value,newPassword:$("newPassword").value});state.user.mustChangePassword=false;await loadData();showOnly("appShell")}catch(x){setError("passwordError",x.message)}};
   $("logoutBtn").onclick=async()=>{try{await auth({action:"logout"})}catch{}location.href="/"};
   $("refreshBtn").onclick=()=>loadData().catch(e=>alert(e.message));
+  $("matrixViewBtn").onclick=()=>{state.scheduleView="table";setScheduleView("table")};
+  $("dayViewBtn").onclick=()=>{state.scheduleView="day";setScheduleView("day")};
   $("branchSelect").onchange=()=>{state.branch=$("branchSelect").value;loadData().catch(e=>alert(e.message))};
   $("weekDate").onchange=()=>{state.weekStart=sunday($("weekDate").value);loadData().catch(e=>alert(e.message))};
   $("assignmentDate").onchange=()=>updateAssignmentDefaults();
