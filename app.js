@@ -197,6 +197,24 @@ function attachEvents(){
   $("assignmentSlot").onchange=()=>{const off=$("assignmentSlot").value==="off";$("assignmentTimes").hidden=off;if(!off)updateAssignmentDefaults()};
   $("assignmentForm").onsubmit=async e=>{e.preventDefault();setError("assignmentError","");const branchId=$("assignmentBranch").value;if(!branchId){setError("assignmentError","בחר סניף לפני הוספת משמרת.");return}try{await api({action:"addAssignment",branchId:branchId,employeeId:$("assignmentEmployee").value,date:$("assignmentDate").value,slot:$("assignmentSlot").value,startTime:$("assignmentStart").value,endTime:$("assignmentEnd").value,notes:$("assignmentNotes").value});$("assignmentNotes").value="";await loadData()}catch(x){setError("assignmentError",x.message)}};
   $("employeeForm").onsubmit=async e=>{e.preventDefault();setError("employeeError","");const ids=state.user.role==="owner"?[...document.querySelectorAll('input[name="employeeBranch"]:checked')].map(x=>x.value):state.branches.map(b=>b.id);try{await api({action:"addEmployee",name:$("employeeName").value,phone:$("employeePhone").value,branchIds:ids});$("employeeName").value="";$("employeePhone").value="";await loadData()}catch(x){setError("employeeError",x.message)}};
+  $("generateBranchCredentialsBtn").onclick=async()=>{
+    setError("credentialsError","");
+    if(!confirm("תיווצר סיסמה חדשה וקבועה לחשבון מנהל נפרד בכל אחד מ-14 הסניפים. אם החשבונות כבר קיימים, הסיסמאות שלהם יוחלפו. להמשיך?"))return;
+    const btn=$("generateBranchCredentialsBtn");btn.disabled=true;btn.textContent="יוצר חשבונות מאובטחים...";
+    try{
+      const result=await auth({action:"generateBranchCredentials"});
+      state.branchCredentials=result.credentials||[];
+      $("branchCredentials").innerHTML='<div class="credentials-warning">שמור את הרשימה עכשיו. הסיסמאות הגלויות לא יישמרו שוב במערכת.</div>'+state.branchCredentials.map(item=>'<article class="credential-row"><strong>'+esc(item.branchName)+'</strong><div><small>שם משתמש</small><code>'+esc(item.username)+'</code></div><div><small>סיסמה קבועה</small><code>'+esc(item.password)+'</code></div></article>').join("");
+      $("branchCredentials").hidden=false;$("copyBranchCredentialsBtn").hidden=false;
+      btn.textContent="הפקת סיסמאות מחדש לכל הסניפים";
+    }catch(err){setError("credentialsError",err.message);btn.textContent="נסה שוב להפיק סיסמאות"}
+    finally{btn.disabled=false}
+  };
+  $("copyBranchCredentialsBtn").onclick=async()=>{
+    const rows=state.branchCredentials||[];
+    const text="קליית בראשית - פרטי כניסה למנהלי סניפים\n\n"+rows.map(x=>x.branchName+"\nשם משתמש: "+x.username+"\nסיסמה: "+x.password).join("\n\n");
+    try{await navigator.clipboard.writeText(text);alert("רשימת שמות המשתמש והסיסמאות הועתקה. שמור אותה במקום מאובטח.")}catch{setError("credentialsError","ההעתקה האוטומטית נכשלה. סמן והעתק את הפרטים מהמסך.")}
+  };
   $("managerForm").onsubmit=async e=>{e.preventDefault();setError("managerError","");const branchIds=[...document.querySelectorAll('input[name="managerBranch"]:checked')].map(x=>x.value);try{await auth({action:"createManager",name:$("managerName").value,email:$("managerEmail").value,password:$("managerPassword").value,branchIds});$("managerName").value="";$("managerEmail").value="";$("managerPassword").value="";document.querySelectorAll('input[name="managerBranch"]').forEach(x=>x.checked=false);await loadManagers()}catch(x){setError("managerError",x.message)}};
   $("editSlot").onchange=()=>{$("editTimes").hidden=$("editSlot").value==="off";if(!$("editTimes").hidden){const def=timeDefaults($("editDate").value,$("editSlot").value,$("editBranch").value);$("editStart").value=def.start;$("editEnd").value=def.end}};
   $("editForm").onsubmit=async e=>{e.preventDefault();setError("editError","");const branch=currentBranch();try{await api({action:"updateAssignment",id:$("editId").value,version:Number($("editVersion").value),employeeId:$("editEmployee").value,date:$("editDate").value,slot:$("editSlot").value,startTime:$("editStart").value,endTime:$("editEnd").value,notes:$("editNotes").value,branchId:$("editBranch").value});$("editModal").hidden=true;await loadData()}catch(x){setError("editError",x.message)}};
