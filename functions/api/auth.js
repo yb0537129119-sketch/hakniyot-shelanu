@@ -3,7 +3,7 @@ import { ensureSchema,json,fail,randomId,sha256,safeEqual,hashPassword,verifyPas
 export async function onRequestGet({request,env}) {
   try {
     const db=await ensureSchema(env);
-    const count=await db.prepare("SELECT COUNT(*) AS n FROM users WHERE role='owner' AND active=1").first();
+    const count=await db.prepare("SELECT COUNT(*) AS n FROM users").first();
     const user=await getSession(request,db);
     return json({setupRequired:!count?.n,authenticated:!!user,user:user?{id:user.id,name:user.name,email:user.email,role:user.role,mustChangePassword:user.mustChangePassword,branchIds:user.branchIds}:null});
   } catch(e) { return fail(e.message||"שגיאת שרת",500); }
@@ -26,8 +26,9 @@ export async function onRequestPost({request,env}) {
       if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>190) return fail("כתובת האימייל אינה תקינה.");
       if(password.length<12) return fail("הסיסמה חייבת להכיל לפחות 12 תווים.");
       const id=randomId();
-      await db.prepare("INSERT INTO users(id,name,email,role,password_hash,must_change_password) VALUES(?,?,?,'owner',?,0)")
+      const created=await db.prepare("INSERT INTO users(id,name,email,role,password_hash,must_change_password) SELECT ?,?,?, 'owner', ?,0 WHERE NOT EXISTS (SELECT 1 FROM users)")
         .bind(id,name,email,await hashPassword(password)).run();
+      if(!created.meta?.changes) return fail("חשבון כבר הוגדר. יש להתחבר.",409);
       await audit(db,"user",id,null,"setup","user",id,null,{id,name,email,role:"owner"});
       const token=await createSession(db,id);
       return json({ok:true,user:{id,name,email,role:"owner",branchIds:[]}},200,{"Set-Cookie":sessionCookie(token)});
@@ -41,7 +42,7 @@ export async function onRequestPost({request,env}) {
       const row=await db.prepare("SELECT * FROM users WHERE email=? AND active=1").bind(email).first();
       if(!row||!await verifyPassword(password,row.password_hash)) {
         await db.prepare("INSERT INTO login_attempts(attempt_key) VALUES(?)").bind(key).run();
-        return fail("האימייל או הסיסמה אינם נכונים.",401);
+        return fail("שם המשתמש או הסיסמה אינם נכונים.",401);
       }
       await db.prepare("DELETE FROM login_attempts WHERE attempt_key=?").bind(key).run();
       const token=await createSession(db,row.id);
@@ -70,16 +71,52 @@ export async function onRequestPost({request,env}) {
       if(user.role!=="owner") return fail("רק בעל הרשת יכול ליצור מנהלי סניפים.",403);
       const name=String(d.name||"").trim(),email=String(d.email||"").trim().toLowerCase(),password=String(d.password||"");
       const branchIds=Array.isArray(d.branchIds)?[...new Set(d.branchIds.map(String))]:[];
-      if(name.length<2||! /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail("יש להזין שם ואימייל תקינים.");
-      if(password.length<12) return fail("סיסמת התחלה חייבת להכיל לפחות 12 תווים.");
+      if(name.length<2||name.length>80||!/^[a-z0-9._-]{4,40}$/i.test(email)) return fail("יש להזין שם משתמש באנגלית באורך 4 עד 40 תווים.");
+      if(password.length<12) return fail("הסיסמה חייבת להכיל לפחות 12 תווים.");
       if(!branchIds.length||branchIds.length>10) return fail("יש לבחור לפחות סניף אחד.");
       for(const id of branchIds) { const b=await db.prepare("SELECT id FROM branches WHERE id=? AND active=1").bind(id).first();if(!b)return fail("נבחר סניף שאינו פעיל."); }
       const id=randomId();
-      await db.prepare("INSERT INTO users(id,name,email,role,password_hash,must_change_password) VALUES(?,?,?,'manager',?,1)")
+      await db.prepare("INSERT INTO users(id,name,email,role,password_hash,must_change_password) VALUES(?,?,?,'manager',?,0)")
         .bind(id,name,email,await hashPassword(password)).run();
       for(const branchId of branchIds) await db.prepare("INSERT INTO user_branches(user_id,branch_id) VALUES(?,?)").bind(id,branchId).run();
       await audit(db,"user",user.id,null,"manager.create","user",id,null,{id,name,email,role:"manager",branchIds});
       return json({ok:true,id});
+    }
+    if(action==="generateBranchCredentials") {
+      if(user.role!=="owner") return fail("רק בעל הרשת יכול להפיק חשבונות למנהלי סניפים.",403);
+      const alphabet="ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%";
+      function generatedPassword(length=18) {
+        const bytes=new Uint8Array(length);crypto.getRandomValues(bytes);
+        let out="";for(const byte of bytes)out+=alphabet[byte%alphabet.length];return out;
+      }
+      const branches=await db.prepare("SELECT id,name FROM branches WHERE active=1 ORDER BY name").all();
+      for(const branch of branches.results||[]) {
+        const reserved="mgr_"+branch.id.replace(/[^a-z0-9]+/gi,"_").toLowerCase();
+        const existing=await db.prepare("SELECT role FROM users WHERE email=?").bind(reserved).first();
+        if(existing&&existing.role!=="manager")return fail("שם משתמש שמור כבר לחשבון שאינו מנהל: "+reserved+". לא בוצע שינוי.",409);
+      }
+      const credentials=[];
+      for(const branch of branches.results||[]) {
+        const username="mgr_"+branch.id.replace(/[^a-z0-9]+/gi,"_").toLowerCase();
+        const password=generatedPassword(18),passwordHash=await hashPassword(password);
+        let account=await db.prepare("SELECT id FROM users WHERE email=?").bind(username).first();
+        let managerId;
+        if(account) {
+          managerId=account.id;
+          await db.prepare("UPDATE users SET name=?,role='manager',password_hash=?,must_change_password=0,active=1 WHERE id=?")
+            .bind("מנהל/ת "+branch.name,passwordHash,managerId).run();
+          await db.prepare("DELETE FROM user_branches WHERE user_id=?").bind(managerId).run();
+          await db.prepare("UPDATE sessions SET revoked_at=CURRENT_TIMESTAMP WHERE user_id=? AND revoked_at IS NULL").bind(managerId).run();
+        } else {
+          managerId=randomId();
+          await db.prepare("INSERT INTO users(id,name,email,role,password_hash,must_change_password) VALUES(?,?,?,'manager',?,0)")
+            .bind(managerId,"מנהל/ת "+branch.name,username,passwordHash).run();
+        }
+        await db.prepare("INSERT INTO user_branches(user_id,branch_id) VALUES(?,?)").bind(managerId,branch.id).run();
+        await audit(db,"user",user.id,branch.id,"manager.credentials.generate","user",managerId,null,{username,branch_id:branch.id});
+        credentials.push({branchId:branch.id,branchName:branch.name,username,password});
+      }
+      return json({ok:true,credentials,warning:"הסיסמאות מוצגות כעת פעם אחת. יש לשמור את הרשימה במקום מאובטח."});
     }
     if(action==="listManagers") {
       if(user.role!=="owner") return fail("אין הרשאה.",403);

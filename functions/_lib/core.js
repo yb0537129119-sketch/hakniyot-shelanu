@@ -1,4 +1,19 @@
-export const PILOT_BRANCHES=[{id:"beitar-a",name:"ביתר עילית A"},{id:"beitar-b",name:"ביתר עילית B"}];
+export const PILOT_BRANCHES=[
+ {id:"beitar-a",name:"ביתר עילית A"},
+ {id:"beitar-b",name:"ביתר עילית B"},
+ {id:"beit-shemesh-a",name:"בית שמש רמה א׳"},
+ {id:"beit-shemesh-d",name:"בית שמש רמה ד׳"},
+ {id:"beit-shemesh-naimi",name:"בית שמש נעימי"},
+ {id:"tzfat",name:"צפת"},
+ {id:"tel-aviv",name:"תל אביב"},
+ {id:"modiin-illit",name:"קריית ספר"},
+ {id:"modiin",name:"מודיעין"},
+ {id:"ashdod-g",name:"אשדוד רובע ג׳"},
+ {id:"ashdod-z",name:"אשדוד רובע ז׳"},
+ {id:"bnei-brak",name:"בני ברק"},
+ {id:"petah-tikva",name:"פתח תקווה"},
+ {id:"rehovot",name:"רחובות"}
+];
 export const json=(v,s=200,h={})=>new Response(JSON.stringify(v),{status:s,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store",...h}});
 export const fail=(m,s=400)=>json({error:m},s);
 export const randomId=()=>crypto.randomUUID();
@@ -25,6 +40,10 @@ export async function ensureSchema(env){
  "CREATE TABLE IF NOT EXISTS assignments(id TEXT PRIMARY KEY,employee_id TEXT NOT NULL,branch_id TEXT NOT NULL,shift_date TEXT NOT NULL,slot TEXT NOT NULL,start_time TEXT NOT NULL,end_time TEXT NOT NULL,notes TEXT NOT NULL DEFAULT '',version INTEGER NOT NULL DEFAULT 1,created_by TEXT NOT NULL,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,FOREIGN KEY(employee_id) REFERENCES employees(id),FOREIGN KEY(branch_id) REFERENCES branches(id))",
  "CREATE UNIQUE INDEX IF NOT EXISTS idx_assignments_employee_date_slot ON assignments(employee_id,shift_date,slot) WHERE slot<>'off'",
  "CREATE UNIQUE INDEX IF NOT EXISTS idx_assignments_employee_day_off ON assignments(employee_id,shift_date) WHERE slot='off'",
+ "CREATE TRIGGER IF NOT EXISTS trg_shift_blocked_by_day_off_insert BEFORE INSERT ON assignments WHEN NEW.slot<>'off' AND EXISTS(SELECT 1 FROM assignments WHERE employee_id=NEW.employee_id AND shift_date=NEW.shift_date AND slot='off') BEGIN SELECT RAISE(ABORT,'employee_day_off_conflict'); END",
+ "CREATE TRIGGER IF NOT EXISTS trg_day_off_blocked_by_shifts_insert BEFORE INSERT ON assignments WHEN NEW.slot='off' AND EXISTS(SELECT 1 FROM assignments WHERE employee_id=NEW.employee_id AND shift_date=NEW.shift_date AND slot<>'off') BEGIN SELECT RAISE(ABORT,'employee_day_off_conflict'); END",
+ "CREATE TRIGGER IF NOT EXISTS trg_shift_blocked_by_day_off_update BEFORE UPDATE ON assignments WHEN NEW.slot<>'off' AND EXISTS(SELECT 1 FROM assignments WHERE employee_id=NEW.employee_id AND shift_date=NEW.shift_date AND slot='off' AND id<>NEW.id) BEGIN SELECT RAISE(ABORT,'employee_day_off_conflict'); END",
+ "CREATE TRIGGER IF NOT EXISTS trg_day_off_blocked_by_shifts_update BEFORE UPDATE ON assignments WHEN NEW.slot='off' AND EXISTS(SELECT 1 FROM assignments WHERE employee_id=NEW.employee_id AND shift_date=NEW.shift_date AND slot<>'off' AND id<>NEW.id) BEGIN SELECT RAISE(ABORT,'employee_day_off_conflict'); END",
  "CREATE INDEX IF NOT EXISTS idx_assignments_date_branch ON assignments(shift_date,branch_id)",
  "CREATE TABLE IF NOT EXISTS availability(id TEXT PRIMARY KEY,employee_id TEXT NOT NULL,available_date TEXT NOT NULL,reason TEXT NOT NULL DEFAULT '',created_by_type TEXT NOT NULL,created_by TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,UNIQUE(employee_id,available_date))",
  "CREATE TABLE IF NOT EXISTS confirmations(employee_id TEXT NOT NULL,week_start TEXT NOT NULL,status TEXT NOT NULL CHECK(status IN ('sent','confirmed','constraint')),note TEXT NOT NULL DEFAULT '',updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(employee_id,week_start))",
@@ -43,7 +62,7 @@ export async function getSession(req,db){const raw=cookieValue(req,"bc_session")
 export async function createSession(db,userId){const token=randomToken(32),th=await sha256(token),expires=new Date(Date.now()+7*86400000).toISOString().replace("T"," ").slice(0,19);await db.prepare("INSERT INTO sessions(id,user_id,token_hash,expires_at) VALUES(?,?,?,?)").bind(randomId(),userId,th,expires).run();return token}
 export async function audit(db,actorType,actorId,branchId,action,entity,entityId,before,after){await db.prepare("INSERT INTO audit_log(id,actor_type,actor_id,branch_id,action,entity,entity_id,before_json,after_json) VALUES(?,?,?,?,?,?,?,?,?)").bind(randomId(),actorType,actorId,branchId||null,action,entity,entityId,before==null?null:JSON.stringify(before),after==null?null:JSON.stringify(after)).run()}
 export function normalizePhone(v){let d=String(v||"").replace(/\D/g,"");if(d.startsWith("00"))d=d.slice(2);if(d.startsWith("0"))d="972"+d.slice(1);if(d.startsWith("5")&&d.length===9)d="972"+d;return d}
-export const validDate=v=>/^\d{4}-\d{2}-\d{2}$/.test(String(v||""))&&!Number.isNaN(Date.parse(String(v)+"T12:00:00Z"));
+export const validDate=v=>{const s=String(v||"");if(!/^\d{4}-\d{2}-\d{2}$/.test(s))return false;const [y,m,d]=s.split("-").map(Number),x=new Date(Date.UTC(y,m-1,d));return x.getUTCFullYear()===y&&x.getUTCMonth()===m-1&&x.getUTCDate()===d};
 export const validTime=v=>/^([01]\d|2[0-3]):[0-5]\d$/.test(String(v||""));
 export const minutes=v=>{const [h,m]=String(v).split(":").map(Number);return h*60+m};
 export const isOwner=u=>!!u&&u.role==="owner";
