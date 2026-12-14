@@ -7,7 +7,7 @@
   <meta name="referrer" content="no-referrer">
   <link rel="manifest" href="/manifest.json">
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/style.css?v=pilot-1">
+  <link rel="stylesheet" href="/style.css?v=bereshit-v1">
   <title>בראשית | מערכת משמרות</title>
 </head>
 <body>
@@ -32,7 +32,7 @@
         <h1 id="authTitle">כניסה למערכת</h1>
         <p id="authSub" class="muted">מערכת ניהול המשמרות של הרשת</p>
         <form id="loginForm" class="form-stack">
-          <label>אימייל מנהל<input id="loginEmail" type="email" autocomplete="username" required placeholder="name@example.com"></label>
+          <label>שם משתמש או אימייל<input id="loginEmail" type="text" autocomplete="username" required placeholder="שם משתמש / אימייל"></label>
           <label>סיסמה<input id="loginPassword" type="password" autocomplete="current-password" required placeholder="סיסמה"></label>
           <button class="btn btn-primary full" type="submit">כניסה מאובטחת <span>←</span></button>
           <p id="loginError" class="form-error" role="alert"></p>
@@ -88,6 +88,7 @@
           <button id="refreshBtn" class="btn btn-soft">⟳ רענון</button>
           <button id="copyWeekBtn" class="btn btn-soft">העתק שבוע קודם</button>
         </div>
+        <div id="branchTabs" class="branch-tabs" aria-label="בחירת סניף"></div>
       </section>
 
       <section class="metric-grid">
@@ -102,8 +103,9 @@
           <section class="panel schedule-panel">
             <div class="panel-heading">
               <div><p class="kicker">WEEKLY SCHEDULE</p><h2>לוח משמרות שבועי</h2></div>
-              <div class="heading-actions"><button id="undoBtn" class="btn btn-ghost">↶ ביטול שינוי אחרון</button><button id="printBtn" class="btn btn-ghost">ייצוא PDF</button></div>
+              <div class="heading-actions"><button id="matrixViewBtn" class="btn btn-soft">טבלה שבועית</button><button id="dayViewBtn" class="btn btn-ghost">לפי יום</button><button id="undoBtn" class="btn btn-ghost">↶ ביטול שינוי אחרון</button><button id="printBtn" class="btn btn-ghost">ייצוא PDF</button></div>
             </div>
+            <div id="weeklyMatrix" class="weekly-matrix"><div class="loading">טוען סידור...</div></div>
             <div id="schedule" class="schedule-grid"><div class="loading">טוען סידור...</div></div>
             <div class="schedule-legend"><span><i class="dot morning"></i>בוקר</span><span><i class="dot evening"></i>ערב</span><span><i class="dot late"></i>ערב מאוחר</span><span><i class="dot off"></i>חופש</span></div>
           </section>
@@ -149,13 +151,21 @@
 
           <section id="managerPanel" class="panel" hidden>
             <div class="panel-heading"><div><p class="kicker">ACCESS CONTROL</p><h2>מנהלי סניפים</h2></div><span class="panel-icon">♧</span></div>
+            <div class="credential-generator">
+              <p class="muted tiny">אפשר ליצור בלחיצה אחת חשבון נפרד לכל סניף. לכל מנהל ייווצר שם משתמש וסיסמה קבועה וחזקה.</p>
+              <button id="generateBranchCredentialsBtn" class="btn btn-primary full" type="button">יצירת סיסמאות קבועות לכל הסניפים</button>
+              <div id="branchCredentials" class="branch-credentials" hidden></div>
+              <button id="copyBranchCredentialsBtn" class="btn btn-soft full" type="button" hidden>העתקת רשימת הסיסמאות</button>
+              <p id="credentialsError" class="form-error" role="alert"></p>
+            </div>
+            <div class="divider-label"><span>או יצירת מנהל ידנית</span></div>
             <form id="managerForm" class="form-stack compact">
               <label>שם מנהל<input id="managerName" required maxlength="80"></label>
-              <label>אימייל כניסה<input id="managerEmail" type="email" required></label>
-              <label>סיסמת התחלה (12 תווים לפחות)<input id="managerPassword" type="password" minlength="12" required></label>
+              <label>שם משתמש לכניסה<input id="managerEmail" type="text" required minlength="4" maxlength="40" placeholder="לדוגמה: manager_branch"></label>
+              <label>סיסמה קבועה (לפחות 12 תווים)<input id="managerPassword" type="password" minlength="12" required></label>
               <div id="managerBranchChoices" class="branch-choices"></div>
               <button class="btn btn-primary full" type="submit">יצירת חשבון מנהל</button>
-              <p class="muted tiny">המנהל יתבקש להחליף את הסיסמה בכניסה הראשונה.</p>
+              <p class="muted tiny">הסיסמה נשארת קבועה עד שבעל הרשת יחליט לשנות אותה.</p>
               <p id="managerError" class="form-error" role="alert"></p>
             </form>
             <div id="managerList" class="manager-list"></div>
@@ -237,6 +247,6 @@
     </section>
   </div>
 
-  <script src="/app.js?v=pilot-1"></script>
+  <script src="/app.js?v=bereshit-v1"></script>
 </body>
 </html>
