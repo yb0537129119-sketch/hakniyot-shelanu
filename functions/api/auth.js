@@ -71,7 +71,7 @@ export async function onRequestPost({request,env}) {
       if(user.role!=="owner") return fail("רק בעל הרשת יכול ליצור מנהלי סניפים.",403);
       const name=String(d.name||"").trim(),email=String(d.email||"").trim().toLowerCase(),password=String(d.password||"");
       const branchIds=Array.isArray(d.branchIds)?[...new Set(d.branchIds.map(String))]:[];
-      if(name.length<2||! /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail("יש להזין שם ואימייל תקינים.");
+      if(name.length<2||name.length>80||!/^[a-z0-9._-]{4,40}$/i.test(email)) return fail("יש להזין שם משתמש באנגלית באורך 4 עד 40 תווים.");
       if(password.length<12) return fail("הסיסמה חייבת להכיל לפחות 12 תווים.");
       if(!branchIds.length||branchIds.length>10) return fail("יש לבחור לפחות סניף אחד.");
       for(const id of branchIds) { const b=await db.prepare("SELECT id FROM branches WHERE id=? AND active=1").bind(id).first();if(!b)return fail("נבחר סניף שאינו פעיל."); }
