@@ -32,7 +32,7 @@
         <h1 id="authTitle">כניסה למערכת</h1>
         <p id="authSub" class="muted">מערכת ניהול המשמרות של הרשת</p>
         <form id="loginForm" class="form-stack">
-          <label>אימייל מנהל<input id="loginEmail" type="email" autocomplete="username" required placeholder="name@example.com"></label>
+          <label>שם משתמש או אימייל<input id="loginEmail" type="text" autocomplete="username" required placeholder="שם משתמש / אימייל"></label>
           <label>סיסמה<input id="loginPassword" type="password" autocomplete="current-password" required placeholder="סיסמה"></label>
           <button class="btn btn-primary full" type="submit">כניסה מאובטחת <span>←</span></button>
           <p id="loginError" class="form-error" role="alert"></p>
@@ -149,13 +149,21 @@
 
           <section id="managerPanel" class="panel" hidden>
             <div class="panel-heading"><div><p class="kicker">ACCESS CONTROL</p><h2>מנהלי סניפים</h2></div><span class="panel-icon">♧</span></div>
+            <div class="credential-generator">
+              <p class="muted tiny">אפשר ליצור בלחיצה אחת חשבון נפרד לכל סניף. לכל מנהל ייווצר שם משתמש וסיסמה קבועה וחזקה.</p>
+              <button id="generateBranchCredentialsBtn" class="btn btn-primary full" type="button">יצירת סיסמאות קבועות לכל הסניפים</button>
+              <div id="branchCredentials" class="branch-credentials" hidden></div>
+              <button id="copyBranchCredentialsBtn" class="btn btn-soft full" type="button" hidden>העתקת רשימת הסיסמאות</button>
+              <p id="credentialsError" class="form-error" role="alert"></p>
+            </div>
+            <div class="divider-label"><span>או יצירת מנהל ידנית</span></div>
             <form id="managerForm" class="form-stack compact">
               <label>שם מנהל<input id="managerName" required maxlength="80"></label>
-              <label>אימייל כניסה<input id="managerEmail" type="email" required></label>
-              <label>סיסמת התחלה (12 תווים לפחות)<input id="managerPassword" type="password" minlength="12" required></label>
+              <label>שם משתמש לכניסה<input id="managerEmail" type="text" required minlength="4" maxlength="40" placeholder="לדוגמה: manager_branch"></label>
+              <label>סיסמה קבועה (לפחות 12 תווים)<input id="managerPassword" type="password" minlength="12" required></label>
               <div id="managerBranchChoices" class="branch-choices"></div>
               <button class="btn btn-primary full" type="submit">יצירת חשבון מנהל</button>
-              <p class="muted tiny">המנהל יתבקש להחליף את הסיסמה בכניסה הראשונה.</p>
+              <p class="muted tiny">הסיסמה נשארת קבועה עד שבעל הרשת יחליט לשנות אותה.</p>
               <p id="managerError" class="form-error" role="alert"></p>
             </form>
             <div id="managerList" class="manager-list"></div>
