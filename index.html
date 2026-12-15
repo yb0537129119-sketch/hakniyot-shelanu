@@ -123,10 +123,13 @@
             <div id="schedule" class="schedule-grid"><div class="loading">טוען סידור...</div></div>
             <div class="schedule-legend"><span><i class="dot morning"></i>בוקר</span><span><i class="dot evening"></i>ערב</span><span><i class="dot late"></i>ערב מאוחר</span><span><i class="dot off"></i>חופש</span></div>
           </section>
-          <section class="panel">
-            <div class="panel-heading"><div><p class="kicker">בדיקת סידור</p><h2>התראות ובקרת שיבוץ</h2></div></div>
-            <div id="alertsList" class="alerts-list"><div class="empty-state">אין נתונים עדיין.</div></div>
-          </section>
+          <details class="panel manager-accordion alerts-accordion">
+            <summary class="panel-heading manager-accordion-toggle">
+              <div><p class="kicker">בדיקת סידור</p><h2>התראות ובקרת שיבוץ</h2><span class="manager-accordion-hint">פתיחת פירוט התראות לפי צורך</span></div>
+              <span class="manager-accordion-meta"><b id="alertsCount">0</b><span class="manager-accordion-indicator" aria-hidden="true">＋</span></span>
+            </summary>
+            <div id="alertsList" class="alerts-list manager-accordion-content"><div class="empty-state">אין נתונים עדיין.</div></div>
+          </details>
           <section class="panel">
             <div class="panel-heading"><div><p class="kicker">אישורי עובדים</p><h2>אישורי עובדים ואילוצים</h2></div></div>
             <div id="confirmationsList" class="confirmations-list"><div class="empty-state">טוען אישורים...</div></div>
