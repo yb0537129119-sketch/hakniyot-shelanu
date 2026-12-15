@@ -747,3 +747,67 @@ input[type=checkbox]{width:17px;min-height:17px;height:17px;padding:0;accent-col
   .day-card > .day-card-heading strong { font-size: 12px; }
   .day-count { font-size: 9px; }
 }
+
+
+/* Compact owner controls: alert quality checks are available on demand. */
+.manager-accordion { padding: 0; overflow: hidden; }
+.manager-accordion-toggle {
+  list-style: none;
+  cursor: pointer;
+  min-height: 66px;
+  margin: 0;
+  padding: 13px 15px;
+  gap: 12px;
+  user-select: none;
+}
+.manager-accordion-toggle::-webkit-details-marker { display: none; }
+.manager-accordion-toggle::marker { content: ""; }
+.manager-accordion-toggle h2 { margin: 0; }
+.manager-accordion-hint {
+  display: block;
+  margin-top: 4px;
+  color: #94856d;
+  font-size: 10px;
+  font-weight: 500;
+}
+.manager-accordion-meta {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex: 0 0 auto;
+}
+.manager-accordion-meta > b {
+  min-width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  padding: 0 7px;
+  border-radius: 9px;
+  background: #f3e8d1;
+  color: #876322;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.manager-accordion-indicator {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  background: #f3e8d1;
+  color: #876322;
+  font-size: 18px;
+  transition: transform .18s ease;
+}
+.manager-accordion[open] > .manager-accordion-toggle {
+  border-bottom: 1px solid #eee5d8;
+  margin-bottom: 10px;
+}
+.manager-accordion[open] .manager-accordion-indicator { transform: rotate(45deg); }
+.manager-accordion-content { padding: 0 14px 13px; }
+.alerts-accordion:not([open]) { margin-bottom: 10px; }
+@media (max-width: 600px) {
+  .manager-accordion-toggle { min-height: 60px; padding: 11px 12px; }
+  .manager-accordion-toggle h2 { font-size: 15px; }
+  .manager-accordion-hint { font-size: 9px; }
+}
