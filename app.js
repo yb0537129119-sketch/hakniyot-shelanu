@@ -234,7 +234,7 @@ function computeWarnings(){
       });
     }
   }
-  state.confirmations.filter(c=>c.week_start===state.weekStart&&c.status==="constraint").forEach(c=>warnings.push({kind:"constraint",text:c.employee_name+" שלח/ה אילוץ: "+(c.note||"ללא פירוט")}));
+  state.confirmations.filter(c=>c.week_start===state.weekStart&&c.status==="constraint"&&(!state.branch||state.employees.some(e=>e.id===c.employee_id))).forEach(c=>warnings.push({kind:"constraint",text:c.employee_name+" שלח/ה אילוץ: "+(c.note||"ללא פירוט")}));
   return warnings;
 }
 function renderWarnings(){
