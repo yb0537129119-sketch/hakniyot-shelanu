@@ -9,14 +9,8 @@
   "dir": "rtl",
   "icons": [
     {
-      "src": "/apple-touch-icon.png?v=bereshit-png-20261215",
+      "src": "/apple-touch-icon.png?v=bereshit-ios-20261215",
       "sizes": "180x180",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "/apple-touch-icon.png?v=bereshit-png-20261215",
-      "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     }
