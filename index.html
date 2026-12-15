@@ -3,10 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#181512">
+  <meta name="theme-color" content="#21090d">
+  <meta name="description" content="מערכת ניהול משמרות, עובדים ודוחות של קליית בראשית.">
   <meta name="referrer" content="no-referrer">
-  <link rel="manifest" href="/manifest.json?v=bereshit-ios-20261215">\n  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=bereshit-ios-20261215">
-  <link rel="icon" href="/apple-touch-icon.png?v=bereshit-png-20261215" type="image/png">
+  <link rel="manifest" href="/manifest.json?v=bereshit-ios-20261215">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=bereshit-ios-20261215">
+  <link rel="icon" href="/apple-touch-icon.png?v=bereshit-ios-20261215" type="image/png">
   <link rel="stylesheet" href="/style.css?v=bereshit-history-pdf-20261215-11">
   <title>בראשית | מערכת משמרות</title>
 </head>
@@ -68,11 +70,11 @@
     <section id="appShell" hidden>
       <section class="hero">
         <div class="hero-copy">
-          <p class="kicker">ניהול כוח אדם · PILOT</p>
+          <p class="kicker">ניהול כוח אדם · פיילוט</p>
           <h1>סידור העבודה <em>של בראשית</em></h1>
           <p>תכנון שבועי מסודר, שקוף ומעודכן - לכל סניף בנפרד.</p>
         </div>
-        <div class="hero-seal"><span>BC</span><small>CREW<br>PLANNER</small></div>
+        <div class="hero-seal"><span>BC</span><small>ניהול<br>משמרות</small></div>
       </section>
 
       <section class="toolbar panel">
@@ -121,7 +123,7 @@
 
         <aside class="side-column">
           <section class="panel">
-            <div class="panel-heading"><div><p class="kicker">NEW ASSIGNMENT</p><h2>הוספת משמרת</h2></div><span class="panel-icon">＋</span></div>
+            <div class="panel-heading"><div><p class="kicker">שיבוץ משמרת</p><h2>הוספת משמרת</h2></div><span class="panel-icon">＋</span></div>
             <form id="assignmentForm" class="form-stack compact">
               <label>סניף<select id="assignmentBranch" required></select></label>
               <label>עובד<select id="assignmentEmployee" required></select></label>
@@ -155,7 +157,7 @@
           </details>
 
           <section id="managerPanel" class="panel" hidden>
-            <div class="panel-heading"><div><p class="kicker">ACCESS CONTROL</p><h2>מנהלי סניפים</h2></div><span class="panel-icon">♧</span></div>
+            <div class="panel-heading"><div><p class="kicker">ניהול הרשאות</p><h2>מנהלי סניפים</h2></div><span class="panel-icon">♧</span></div>
             <div class="credential-generator">
               <p class="muted tiny">אפשר ליצור בלחיצה אחת חשבון נפרד לכל סניף. לכל מנהל ייווצר שם משתמש וסיסמה קבועה וחזקה.</p>
               <button id="generateBranchCredentialsBtn" class="btn btn-primary full" type="button">יצירת סיסמאות קבועות לכל הסניפים</button>
@@ -177,7 +179,7 @@
           </section>
 
           <section class="panel">
-            <div class="panel-heading"><div><p class="kicker">DAY NOTE</p><h2>הערה ליום</h2></div></div>
+            <div class="panel-heading"><div><p class="kicker">הערה ליום</p><h2>הערה ליום</h2></div></div>
             <form id="dayNoteForm" class="form-stack compact">
               <label>סניף<select id="noteBranch" required></select></label>
               <label>תאריך<input id="noteDate" type="date" required></label>
@@ -188,14 +190,14 @@
           </section>
 
           <section class="panel export-panel">
-            <div class="panel-heading"><div><p class="kicker">REPORTS</p><h2>ייצוא ושיתוף</h2></div></div>
+            <div class="panel-heading"><div><p class="kicker">דוחות וייצוא</p><h2>ייצוא ושיתוף</h2></div></div>
             <button id="weeklyHoursPdfBtn" class="btn btn-primary full">📄 דוח שעות שבועי · PDF</button>
             <button id="monthlyHoursPdfBtn" class="btn btn-primary full">📄 דוח שעות חודשי · PDF</button>
             <p class="muted tiny">הדוח השבועי מתייחס לשבוע שנבחר. הדוח החודשי מתייחס לחודש שבו נמצא התאריך שנבחר.</p>
             <button id="csvBtn" class="btn btn-soft full">הורדת דוח שעות שבועי · CSV</button>
             <button id="monthCsvBtn" class="btn btn-soft full">הורדת דוח שעות חודשי · CSV</button>
             <button id="whatsappTextBtn" class="btn btn-soft full">העתקת סידור לוואטסאפ</button>
-            <p class="muted tiny">קובץ CSV נשמר עם BOM לעברית באקסל. PDF נוצר דרך חלון ההדפסה של המכשיר.</p>
+            <p class="muted tiny">אפשר להוריד דוחות כקובצי CSV או להדפיס ולשמור כ־PDF.</p>
           </section>
           <details class="panel history-directory">
             <summary class="panel-heading history-directory-toggle">
@@ -234,7 +236,7 @@
 
   <div id="editModal" class="modal-backdrop" hidden>
     <section class="modal-card panel" role="dialog" aria-modal="true" aria-labelledby="editTitle">
-      <div class="panel-heading"><div><p class="kicker">EDIT ASSIGNMENT</p><h2 id="editTitle">עריכת משמרת</h2></div><button id="closeEditBtn" class="btn btn-ghost">✕</button></div>
+      <div class="panel-heading"><div><p class="kicker">עריכת משמרת</p><h2 id="editTitle">עריכת משמרת</h2></div><button id="closeEditBtn" class="btn btn-ghost">✕</button></div>
       <form id="editForm" class="form-stack compact">
         <input id="editId" type="hidden"><input id="editVersion" type="hidden">
         <label>סניף<select id="editBranch" required></select></label>
@@ -253,7 +255,7 @@
       <div class="panel-heading"><div><p class="kicker">קישור אישי לעובד</p><h2 id="linkTitle">קישור אישי לעובד</h2></div><button id="closeLinkBtn" class="btn btn-ghost">✕</button></div>
       <p id="linkEmployeeName" class="muted"></p><input id="employeeLinkUrl" readonly>
       <button id="copyLinkBtn" class="btn btn-soft full">העתקת קישור</button>
-      <div class="two-buttons"><button id="sendWhatsAppBtn" class="btn btn-primary">שליחה בוואטסאפ</button><button id="sendSmsBtn" class="btn btn-soft">שליחה ב-SMS</button></div>
+      <div class="two-buttons"><button id="sendWhatsAppBtn" class="btn btn-primary">שליחה בוואטסאפ</button><button id="sendSmsBtn" class="btn btn-soft">שליחת הודעה</button></div>
       <p class="tiny muted">הקישור מאפשר צפייה ואישור של המשמרות בלבד. אפשר לבטל אותו בכל רגע מרשימת העובדים.</p>
     </section>
   </div>
