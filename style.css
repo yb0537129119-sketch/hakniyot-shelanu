@@ -699,3 +699,51 @@ input[type=checkbox]{width:17px;min-height:17px;height:17px;padding:0;accent-col
     max-width: none !important;
   }
 }
+
+
+/* Compact manager schedule: each day is a closed-by-default accordion tab. */
+.day-card { padding: 0; overflow: hidden; }
+.day-card > .day-card-heading {
+  list-style: none;
+  cursor: pointer;
+  min-height: 58px;
+  margin: 0;
+  padding: 12px 14px;
+  border: 0;
+  gap: 12px;
+  user-select: none;
+}
+.day-card > .day-card-heading::-webkit-details-marker { display: none; }
+.day-card > .day-card-heading::marker { content: ""; }
+.day-card > .day-card-heading > div { min-width: 0; }
+.day-card > .day-card-heading strong { font-size: 13px; }
+.day-card-meta { display: flex; align-items: center; gap: 9px; flex: 0 0 auto; }
+.day-toggle {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  background: #f3e8d1;
+  color: #876322;
+  font-size: 18px;
+  line-height: 1;
+  transition: transform .18s ease, background .18s ease;
+}
+.day-card[open] > .day-card-heading {
+  border-bottom: 1px solid #eee5d8;
+  margin-bottom: 10px;
+}
+.day-card[open] > .day-card-heading .day-toggle {
+  transform: rotate(45deg);
+  background: #ead9b5;
+}
+.day-card > .day-note,
+.day-card > .day-shifts { margin-inline: 12px; }
+.day-card > .day-shifts { padding-bottom: 12px; }
+@media (max-width: 760px) {
+  .schedule-grid { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .day-card > .day-card-heading { min-height: 54px; padding: 10px 12px; }
+  .day-card > .day-card-heading strong { font-size: 12px; }
+  .day-count { font-size: 9px; }
+}
