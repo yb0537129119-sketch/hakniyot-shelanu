@@ -250,7 +250,7 @@ function renderDashboard(){
   const confirmed=new Set(state.confirmations.filter(c=>c.week_start===state.weekStart&&c.status==="confirmed").map(c=>c.employee_id));
   const pendingConfirm=employees.filter(e=>!confirmed.has(e.id)).length;
   const pendingLeave=state.leaveRequests.filter(r=>r.status==="pending").length;
-  const pendingAttendance=state.attendance.filter(a=>a.status!=="approved"&&a.clock_out).length;
+  const pendingAttendance=state.attendance.filter(a=>(!state.branch||a.branch_id===state.branch)&&a.status!=="approved"&&a.clock_out).length;
   const warnings=computeWarnings();
   $("dashboardGreeting").textContent="שלום "+(state.user?.name||"")+" · תמונת מצב";
   $("dashboardSubheading").textContent="שבוע "+niceDate(state.weekStart,{day:"numeric",month:"long"})+" עד "+niceDate(weekEnd,{day:"numeric",month:"long"})+" · "+(state.branch?branchLabel(state.branch):"כל הסניפים");
@@ -494,7 +494,7 @@ async function downloadMonthCsv(){
   const from=month+"-01",to=localDate(new Date(parts[0],parts[1],0,12));
   const d=await api({action:"load",branch:state.branch,from,to});
   const groups={};
-  (d.assignments||[]).filter(a=>a.slot!=="off").forEach(a=>{
+  (d.assignments||[]).filter(a=>a.slot!=="off"&&(!state.branch||a.branch_id===state.branch)).forEach(a=>{
     const key=a.employee_id+"|"+a.branch_id;
     if(!groups[key])groups[key]={name:a.employee_name,branch:a.branch_name,hours:0,actual:0,days:new Set(),pending:0};
     groups[key].hours+=hoursBetween(a.start_time,a.end_time);groups[key].days.add(a.shift_date);
@@ -517,7 +517,7 @@ async function exportHoursPdf(period){
   win.document.open();win.document.write('<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><title>דוח שעות · קליית בראשית</title></head><body style="font-family:Arial;padding:24px;direction:rtl">מכין דוח שעות...</body></html>');win.document.close();
   try{
     const data=await api({action:"load",branch:state.branch,from,to});
-    const assignments=(data.assignments||[]).filter(a=>a.slot!=="off");
+    const assignments=(data.assignments||[]).filter(a=>a.slot!=="off"&&(!state.branch||a.branch_id===state.branch));
     const attendanceByAssignment=new Map((data.attendance||[]).map(x=>[x.assignment_id,x]));
     let totalActualMinutes=0;
     if(!assignments.length){win.close();alert("אין שעות עבודה לדוח בתקופה שנבחרה.");return}
@@ -625,7 +625,7 @@ function renderWorkerSchedule(data){
         if(!today)clockButton='<small class="worker-clock-hint">דיווח נוכחות זמין ביום המשמרת</small>';
         else if(!attendance)clockButton='<button type="button" class="btn btn-soft worker-clock" data-assignment="'+esc(a.id)+'" data-mode="in">התחלת משמרת</button>';
         else if(!attendance.clock_out)clockButton='<button type="button" class="btn btn-primary worker-clock" data-assignment="'+esc(a.id)+'" data-mode="out">סיום משמרת</button>';
-        else clockButton='<small class="worker-clock-hint">דווח: '+formatClock(attendance.clock_in)+'–'+formatClock(attendance.clock_out)+' · '+(attendance.status==="approved"?"אושר":"ממתין לאישור מנהל")+'</small>';
+        else clockButton='<small class="worker-clock-hint">דווח: '+formatClock(attendance.clock_in)+'–'+formatClock(attendance.clock_out)+' · '+(attendance.status==="approved"?"אושר":attendance.status==="needs_review"?"סומן לבדיקה":"ממתין לאישור מנהל")+'</small>';
       }
       return '<div class="worker-shift"><strong>'+esc(a.branch_name)+' · '+esc(SLOT_LABEL[a.slot]||a.slot)+'</strong>'+(a.slot==="off"?'<span>יום חופש</span>':'<bdi dir="ltr">'+esc(a.start_time)+' - '+esc(a.end_time)+'</bdi>')+(a.notes?'<small>'+esc(a.notes)+'</small>':"")+clockButton+'</div>';
     }).join(""):'<div class="empty-day">אין משמרת מתוכננת</div>')+'</article>';
