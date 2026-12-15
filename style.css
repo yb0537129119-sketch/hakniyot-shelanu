@@ -368,3 +368,61 @@ input[type=checkbox]{width:17px;min-height:17px;height:17px;padding:0;accent-col
  .employee-phone-edit{grid-template-columns:minmax(0,1fr)}
  .employee-phone-edit .mini-btn{width:100%}
 }
+
+
+/* iPhone full-width layout and readable weekly roster */
+@media (max-width: 760px) {
+  html, body {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: hidden;
+  }
+  main {
+    display: block;
+    width: 100vw !important;
+    max-width: 100vw !important;
+    min-width: 0 !important;
+    margin-left: calc(50% - 50vw) !important;
+    margin-right: calc(50% - 50vw) !important;
+    padding: 10px 12px 36px !important;
+  }
+  #appShell, #workerShell, .content-grid, .main-column, .side-column,
+  .schedule-panel, .panel, .metric-grid {
+    min-width: 0;
+    max-width: 100%;
+  }
+  #appShell { width: 100%; }
+  .content-grid { display: grid; grid-template-columns: minmax(0, 1fr) !important; }
+  .main-column, .side-column { width: 100%; }
+  .metric-grid { width: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .weekly-matrix {
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+    touch-action: pan-x pan-y;
+    padding-bottom: 8px;
+    scrollbar-width: thin;
+  }
+  .roster-matrix {
+    width: max-content !important;
+    min-width: 850px !important;
+    max-width: none !important;
+  }
+  .schedule-panel { overflow: hidden; }
+  .panel-heading { min-width: 0; flex-wrap: wrap; }
+  .heading-actions { width: 100%; }
+  .heading-actions .btn { flex: 1 1 auto; }
+  .worker-card { width: 100%; max-width: 720px; }
+}
+@media (max-width: 390px) {
+  main { padding-left: 9px !important; padding-right: 9px !important; }
+  .metric-grid { gap: 7px; }
+  .metric-card { padding: 11px 10px; }
+  .metric-card strong { font-size: 20px; }
+  .panel { padding: 12px; }
+}
