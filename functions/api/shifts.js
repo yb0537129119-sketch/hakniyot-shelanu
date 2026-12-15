@@ -460,6 +460,8 @@ export async function onRequestPost({request,env}) {
     const log=await db.prepare("SELECT l.* FROM audit_log l WHERE l.branch_id=? AND l.entity='assignment' AND l.action IN ('assignment.create','assignment.update','assignment.delete','assignment.copy') AND NOT EXISTS (SELECT 1 FROM audit_log u WHERE u.action='assignment.undo' AND u.entity_id=l.id) ORDER BY l.created_at DESC LIMIT 1").bind(branchId).first();
     if(!log)return fail("אין שינוי שיבוץ אחרון שאפשר לבטל.");
     const before=log.before_json?JSON.parse(log.before_json):null,after=log.after_json?JSON.parse(log.after_json):null;
+    const logged=await db.prepare("SELECT id FROM attendance_records WHERE assignment_id=?").bind(log.entity_id).first();
+    if(logged)return fail("לא ניתן לבטל שינוי של משמרת שכבר קיים עבורה דיווח נוכחות.",409);
     if(log.action==="assignment.create"||log.action==="assignment.copy") {
       if(after)await db.prepare("DELETE FROM assignments WHERE id=? AND version=?").bind(log.entity_id,after.version).run();
     } else if(log.action==="assignment.update") {
