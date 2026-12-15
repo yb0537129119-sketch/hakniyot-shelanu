@@ -633,47 +633,127 @@ function closeHoursPrintPreview(){
   if(board){board.hidden=true;board.innerHTML="";}
 }
 
-async function loadPdfLibrary(){
-  const load=src=>new Promise((resolve,reject)=>{
-    const existing=[...document.scripts].find(x=>x.src===src);
-    if(existing){if(existing.dataset.loaded==="yes")return resolve();existing.addEventListener("load",resolve,{once:true});existing.addEventListener("error",()=>reject(new Error("לא ניתן לטעון רכיב PDF")),{once:true});return}
-    const script=document.createElement("script");script.src=src;script.async=true;
-    script.onload=()=>{script.dataset.loaded="yes";resolve()};
-    script.onerror=()=>reject(new Error("טעינת ספריית PDF נכשלה. בדוק חיבור לאינטרנט ונסה שוב."));
-    document.head.appendChild(script);
+function drawSchedulePdfPage(branch, employees, assignments, days, pageIndex, pageCount){
+  const canvas=document.createElement("canvas");
+  canvas.width=1684;canvas.height=1190;
+  const ctx=canvas.getContext("2d");
+  ctx.scale(2,2);
+  const W=842,H=595;
+  ctx.fillStyle="#fffdf8";ctx.fillRect(0,0,W,H);
+  const rtl=(value,x,y,size=10,color="#30271d",weight="400",align="right")=>{
+    ctx.save();ctx.direction="rtl";ctx.textAlign=align;ctx.textBaseline="middle";
+    ctx.font=weight+" "+size+"px Arial, sans-serif";ctx.fillStyle=color;
+    ctx.fillText(String(value??""),x,y,300);ctx.restore();
+  };
+  const center=(value,x,y,size=9,color="#66563b",weight="500")=>rtl(value,x,y,size,color,weight,"center");
+  const right=810,left=32,top=26;
+  ctx.fillStyle="#b18a35";ctx.fillRect(left,top,W-left*2,3);
+  rtl("קליית בראשית",right,top+27,19,"#30271d","700");
+  rtl("COFFEE CHAMPIONS",right,top+44,7,"#9a7830","700");
+  rtl("סידור עבודה שבועי · לוח משמרות",left,top+30,14,"#80632c","700","left");
+  rtl("שבוע "+niceDate(days[0],{day:"numeric",month:"long",year:"numeric"})+" – "+niceDate(days[6],{day:"numeric",month:"long",year:"numeric"}),left,top+48,9,"#85765f","400","left");
+  let y=top+68;
+  ctx.fillStyle="#b58c31";ctx.fillRect(left,y,W-left*2,24);
+  rtl(branch.name,right-8,y+12,13,"#ffffff","700");
+  rtl("עמוד "+(pageIndex+1)+" מתוך "+pageCount,left+8,y+12,8,"#ffffff","600","left");
+  y+=24;
+  const employeeW=132,hoursW=54,dayW=(W-left*2-employeeW-hoursW)/7;
+  const xRight=right;
+  const cols=[];
+  let x=xRight;
+  cols.push({x:x-employeeW,w:employeeW,type:"employee"});x-=employeeW;
+  for(let i=0;i<7;i++){cols.push({x:x-dayW,w:dayW,type:"day",index:i});x-=dayW;}
+  cols.push({x:x-hoursW,w:hoursW,type:"hours"});
+  const headH=31,rowH=Math.min(38,(H-y-75)/Math.max(1,employees.length));
+  ctx.fillStyle="#f1ead7";ctx.fillRect(left,y,W-left*2,headH);
+  cols.forEach(col=>{
+    ctx.strokeStyle="#d9cba9";ctx.lineWidth=0.8;ctx.strokeRect(col.x,y,col.w,headH);
+    if(col.type==="employee")center("עובד",col.x+col.w/2,y+headH/2,9,"#665333","700");
+    if(col.type==="hours"){center("סה״כ",col.x+col.w/2,y+10,8,"#665333","700");center("שעות",col.x+col.w/2,y+21,8,"#665333","700");}
+    if(col.type==="day"){const date=days[col.index];center(DAY_LABEL[parseDate(date).getDay()].replace("יום ",""),col.x+col.w/2,y+10,8,"#665333","700");center(niceDate(date,{day:"numeric",month:"numeric"}),col.x+col.w/2,y+22,8,"#806c4a","500");}
   });
-  await load("https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js");
-  await load("https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js");
-  if(!window.html2canvas||!window.jspdf?.jsPDF)throw new Error("רכיבי יצירת PDF לא נטענו כראוי.");
+  y+=headH;
+  employees.forEach((employee,rowIndex)=>{
+    const rowY=y+rowIndex*rowH;
+    ctx.fillStyle=rowIndex%2?"#fffdf8":"#fbf7ed";ctx.fillRect(left,rowY,W-left*2,rowH);
+    const rows=assignments.filter(a=>a.employee_id===employee.id);
+    const hours=rows.filter(a=>a.slot!=="off").reduce((sum,a)=>sum+hoursBetween(a.start_time,a.end_time),0);
+    cols.forEach(col=>{
+      ctx.strokeStyle="#ded2b7";ctx.lineWidth=0.7;ctx.strokeRect(col.x,rowY,col.w,rowH);
+      if(col.type==="employee")rtl(employee.name,col.x+col.w-7,rowY+rowH/2,8.5,"#30271d","700");
+      else if(col.type==="hours")center(hours.toFixed(1),col.x+col.w/2,rowY+rowH/2,8,"#8a6729","700");
+      else{
+        const dayRows=rows.filter(a=>a.shift_date===days[col.index]);
+        if(!dayRows.length){center("—",col.x+col.w/2,rowY+rowH/2,9,"#b9b09e","400");return}
+        dayRows.slice(0,2).forEach((a,j)=>{
+          const boxH=Math.min(25,(rowH-4)/dayRows.length),boxY=rowY+2+j*(boxH+1),boxX=col.x+3,boxW=col.w-6;
+          ctx.fillStyle=a.slot==="morning"?"#f6e9ae":a.slot==="evening"?"#dce7f6":a.slot==="off"?"#f2eee1":"#e8e1d8";
+          ctx.strokeStyle=a.slot==="off"?"#c5b47f":"#e1d2a9";ctx.lineWidth=0.7;
+          ctx.beginPath();ctx.roundRect(boxX,boxY,boxW,boxH,4);ctx.fill();ctx.stroke();
+          const label=a.slot==="off"?"חופש":SLOT_LABEL[a.slot]||a.slot;
+          center(label,col.x+col.w/2,boxY+boxH/2-(a.slot==="off"?0:4),7.5,"#4d412d","700");
+          if(a.slot!=="off"&&boxH>=18)center(a.start_time+"–"+a.end_time,col.x+col.w/2,boxY+boxH/2+6,6.5,"#5f5545","500");
+        });
+      }
+    });
+  });
+  const footerY=Math.min(H-48,y+employees.length*rowH+12);
+  ctx.fillStyle="#f3ecd9";ctx.fillRect(left,footerY,W-left*2,24);
+  const totalHours=assignments.filter(a=>a.slot!=="off").reduce((sum,a)=>sum+hoursBetween(a.start_time,a.end_time),0);
+  center("סה״כ עובדים: "+employees.length,left+70,footerY+12,8,"#80632c","700");
+  center("סה״כ שעות: "+totalHours.toFixed(1),right-90,footerY+12,8,"#80632c","700");
+  rtl("בוקר",right-300,footerY+39,8,"#80632c","600");
+  ctx.fillStyle="#f6e9ae";ctx.fillRect(right-330,footerY+34,10,10);
+  rtl("ערב",right-220,footerY+39,8,"#54729a","600");
+  ctx.fillStyle="#dce7f6";ctx.fillRect(right-250,footerY+34,10,10);
+  rtl("חופש",right-140,footerY+39,8,"#80632c","600");
+  ctx.fillStyle="#f2eee1";ctx.fillRect(right-170,footerY+34,10,10);
+  ctx.strokeStyle="#d9cba9";ctx.beginPath();ctx.moveTo(left,H-25);ctx.lineTo(right,H-25);ctx.stroke();
+  rtl("קליית בראשית · הופק ממערכת ניהול המשמרות · "+new Date().toLocaleDateString("he-IL"),right,H-13,7,"#92846c","400");
+  return canvas;
+}
+function buildImagePdf(jpegs){
+  const enc=s=>new TextEncoder().encode(s);
+  const chunks=[],offsets=[0];let length=0;
+  const push=part=>{const bytes=typeof part==="string"?enc(part):part;chunks.push(bytes);length+=bytes.length};
+  const object=(id,body)=>{offsets[id]=length;push(id+" 0 obj\n"+body+"\nendobj\n");};
+  push("%PDF-1.4\n%âãÏÓ\n");
+  object(1,"<< /Type /Catalog /Pages 2 0 R >>");
+  const kids=jpegs.map((_,i)=>(3+i*3)+" 0 R").join(" ");
+  object(2,"<< /Type /Pages /Kids ["+kids+"] /Count "+jpegs.length+" >>");
+  jpegs.forEach((jpeg,i)=>{
+    const pageId=3+i*3,imageId=pageId+1,contentId=pageId+2;
+    object(pageId,"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 842 595] /Resources << /XObject << /Im0 "+imageId+" 0 R >> >> /Contents "+contentId+" 0 R >>");
+    offsets[imageId]=length;push(imageId+" 0 obj\n<< /Type /XObject /Subtype /Image /Width 1684 /Height 1190 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length "+jpeg.length+" >>\nstream\n");push(jpeg);push("\nendstream\nendobj\n");
+    const stream="q\n842 0 0 595 0 0 cm\n/Im0 Do\nQ\n";
+    object(contentId,"<< /Length "+enc(stream).length+" >>\nstream\n"+stream+"endstream");
+  });
+  const xref=length;push("xref\n0 "+(offsets.length)+"\n0000000000 65535 f \n");
+  for(let i=1;i<offsets.length;i++)push(String(offsets[i]).padStart(10,"0")+" 00000 n \n");
+  push("trailer\n<< /Size "+offsets.length+" /Root 1 0 R >>\nstartxref\n"+xref+"\n%%EOF");
+  return new Blob(chunks,{type:"application/pdf"});
 }
 async function createSchedulePdf(){
-  await loadPdfLibrary();
-  const board=$("printBoard");
-  const header=board.querySelector(".print-header"),branches=[...board.querySelectorAll(".print-branch")];
-  const legend=board.querySelector(".print-legend"),footer=board.querySelector(".print-footer");
-  if(!header||!branches.length)throw new Error("לא נמצאה טבלת משמרות להפקה.");
-  const {jsPDF}=window.jspdf;
-  const pdf=new jsPDF({orientation:"landscape",unit:"mm",format:"a4",compress:true});
-  for(let index=0;index<branches.length;index++){
-    const capture=document.createElement("div");
-    capture.className="pdf-capture";
-    capture.style.cssText="width:1100px;box-sizing:border-box;padding:28px;background:#fffdf8;color:#30271d;direction:rtl;position:absolute;left:-20000px;top:0;";
-    capture.appendChild(header.cloneNode(true));
-    capture.appendChild(branches[index].cloneNode(true));
-    if(legend)capture.appendChild(legend.cloneNode(true));
-    if(footer)capture.appendChild(footer.cloneNode(true));
-    board.appendChild(capture);
-    try{
-      const canvas=await window.html2canvas(capture,{scale:2,backgroundColor:"#fffdf8",useCORS:true,logging:false,windowWidth:1200});
-      const image=canvas.toDataURL("image/jpeg",0.94);
-      const pageW=297,pageH=210,margin=7;
-      const ratio=Math.min((pageW-margin*2)/canvas.width,(pageH-margin*2)/canvas.height);
-      const width=canvas.width*ratio,height=canvas.height*ratio;
-      if(index>0)pdf.addPage("a4","landscape");
-      pdf.addImage(image,"JPEG",(pageW-width)/2,(pageH-height)/2,width,height,undefined,"FAST");
-    }finally{capture.remove()}
+  const branches=state.branch?state.branches.filter(b=>b.id===state.branch):state.branches;
+  const days=Array.from({length:7},(_,i)=>addDays(state.weekStart,i));
+  if(!branches.length)throw new Error("לא נבחר סניף להפקת הסידור.");
+  const pages=[];
+  branches.forEach(branch=>{
+    const employees=state.employees.filter(e=>e.active!==false&&(e.branches||[]).some(b=>b.id===branch.id));
+    const assignments=state.assignments.filter(a=>a.branch_id===branch.id&&days.includes(a.shift_date));
+    const pageSize=12;
+    const chunks=[];
+    for(let i=0;i<Math.max(1,employees.length);i+=pageSize)chunks.push(employees.slice(i,i+pageSize));
+    if(!employees.length)chunks.push([]);
+    chunks.forEach(chunk=>pages.push({branch,employees:chunk,assignments,days}));
+  });
+  const jpegs=[];
+  for(let i=0;i<pages.length;i++){
+    const p=pages[i],canvas=drawSchedulePdfPage(p.branch,p.employees,p.assignments,p.days,i,pages.length);
+    const blob=await new Promise((resolve,reject)=>canvas.toBlob(v=>v?resolve(v):reject(new Error("יצירת תמונת ה־PDF נכשלה.")),"image/jpeg",0.94));
+    jpegs.push(new Uint8Array(await blob.arrayBuffer()));
   }
-  const blob=pdf.output("blob");
+  const blob=buildImagePdf(jpegs);
   const date=String(state.weekStart||localDate(new Date()));
   return new File([blob],"sidur-mishmarot-"+date+".pdf",{type:"application/pdf"});
 }
