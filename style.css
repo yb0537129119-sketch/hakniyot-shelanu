@@ -1060,3 +1060,136 @@ body.schedule-print-preview #printBoard {
   .branch-picker-grid { grid-template-columns: minmax(0,1fr); gap: 8px; }
   .branch-picker-card { padding: 13px; }
 }
+
+
+/* Schedule PDF preview: render the same compact landscape roster on screen and on paper. */
+body.schedule-print-preview #printBoard {
+  box-sizing: border-box;
+  width: min(1120px, calc(100vw - 24px));
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 18px;
+  background: #fffdf8;
+  color: #30271d;
+  border: 1px solid #e7dcc7;
+  border-radius: 12px;
+  box-shadow: 0 8px 28px rgba(56,42,20,.10);
+  font-family: Arial, sans-serif;
+  direction: rtl;
+}
+body.schedule-print-preview #printBoard .print-header {
+  text-align: center;
+  border-bottom: 2px solid #b58a24;
+  padding: 0 0 10px;
+  margin: 0 0 12px;
+}
+body.schedule-print-preview #printBoard .print-brand { font-size: 23px; font-weight: 900; }
+body.schedule-print-preview #printBoard .print-kicker { font-size: 10px; font-weight: 800; color: #a47a25; margin-top: 3px; }
+body.schedule-print-preview #printBoard .print-header h1 { font-size: 20px; margin: 3px 0; }
+body.schedule-print-preview #printBoard .print-header p { font-size: 11px; margin: 3px 0; color: #716555; }
+body.schedule-print-preview #printBoard .print-branch {
+  width: 100%;
+  margin: 0 0 14px;
+  border: 1px solid #d9cba9;
+  border-radius: 7px;
+  overflow: hidden;
+  background: #fffdf8;
+}
+body.schedule-print-preview #printBoard .print-branch-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 7px 10px;
+  background: #ead69a;
+  border-bottom: 1px solid #d0b66c;
+}
+body.schedule-print-preview #printBoard .print-branch-head h2 { font-size: 13px; margin: 0; color: #463719; }
+body.schedule-print-preview #printBoard .print-branch-head span { font-size: 10px; font-weight: 800; color: #6e5521; }
+body.schedule-print-preview #printBoard .print-table {
+  display: table;
+  width: 100%;
+  max-width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  direction: rtl;
+  font-size: 9px;
+}
+body.schedule-print-preview #printBoard .print-table th,
+body.schedule-print-preview #printBoard .print-table td {
+  border: 1px solid #e2d4b5;
+  text-align: center;
+  vertical-align: middle;
+  padding: 4px 3px;
+  overflow-wrap: anywhere;
+}
+body.schedule-print-preview #printBoard .print-table thead th { background: #f6efdf; color: #705b30; font-size: 9px; height: 34px; }
+body.schedule-print-preview #printBoard .print-table thead th strong,
+body.schedule-print-preview #printBoard .print-table thead th small { display: block; }
+body.schedule-print-preview #printBoard .print-table thead th small { font-size: 8px; }
+body.schedule-print-preview #printBoard .print-table .print-employee-col { width: 19%; }
+body.schedule-print-preview #printBoard .print-table .print-hours-col { width: 9%; }
+body.schedule-print-preview #printBoard .print-table .print-employee { background: #fbf5e8; text-align: right; font-size: 10px; font-weight: 800; }
+body.schedule-print-preview #printBoard .print-day-cell { height: 42px; background: #fffefa; }
+body.schedule-print-preview #printBoard .print-shift {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border-radius: 4px;
+  padding: 3px 2px;
+  margin: 2px auto;
+  min-height: 29px;
+  width: 100%;
+  font-size: 8px;
+  line-height: 1.15;
+}
+body.schedule-print-preview #printBoard .print-shift strong { font-size: 9px; font-weight: 900; }
+body.schedule-print-preview #printBoard .print-shift span { font-size: 8px; direction: ltr; unicode-bidi: isolate; white-space: nowrap; }
+body.schedule-print-preview #printBoard .print-morning { background: #f9e8ac; color: #654a0e; border: 1px solid #efd98c; }
+body.schedule-print-preview #printBoard .print-evening { background: #dce7f6; color: #294b76; border: 1px solid #c2d4ec; }
+body.schedule-print-preview #printBoard .print-late { background: #e9e1d7; color: #55463a; border: 1px solid #d8cbbc; }
+body.schedule-print-preview #printBoard .print-off { background: #f1ead7; color: #8a7c5a; border: 1px dashed #d2bf91; }
+body.schedule-print-preview #printBoard .print-empty { color: #c2b69d; }
+body.schedule-print-preview #printBoard .print-hours { background: #faf3e3; color: #85631d; font-weight: 900; }
+body.schedule-print-preview #printBoard .print-table tfoot th,
+body.schedule-print-preview #printBoard .print-table tfoot td { background: #f1e7ce; color: #6e5521; font-weight: 900; }
+body.schedule-print-preview #printBoard .print-legend { display: flex; justify-content: center; gap: 18px; margin: 10px 0 5px; font-size: 9px; }
+body.schedule-print-preview #printBoard .print-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; }
+body.schedule-print-preview #printBoard .legend-morning { background: #f9e8ac; }
+body.schedule-print-preview #printBoard .legend-evening { background: #dce7f6; }
+body.schedule-print-preview #printBoard .legend-late { background: #e9e1d7; }
+body.schedule-print-preview #printBoard .legend-off { background: #f1ead7; border: 1px dashed #d2bf91; }
+body.schedule-print-preview #printBoard .print-footer { text-align: center; color: #8c8171; font-size: 8px; border-top: 1px solid #e2d4b5; padding-top: 6px; margin-top: 6px; }
+@media(max-width:700px) {
+  body.schedule-print-preview #printBoard { width: 100%; padding: 9px; border-radius: 7px; }
+  body.schedule-print-preview #printBoard .print-header { padding-bottom: 6px; margin-bottom: 7px; }
+  body.schedule-print-preview #printBoard .print-brand { font-size: 17px; }
+  body.schedule-print-preview #printBoard .print-header h1 { font-size: 15px; }
+  body.schedule-print-preview #printBoard .print-header p { font-size: 9px; }
+  body.schedule-print-preview #printBoard .print-branch { overflow-x: auto; margin-bottom: 9px; }
+  body.schedule-print-preview #printBoard .print-table { min-width: 610px; font-size: 7px; }
+  body.schedule-print-preview #printBoard .print-table th,
+  body.schedule-print-preview #printBoard .print-table td { padding: 3px 2px; }
+  body.schedule-print-preview #printBoard .print-table .print-employee { font-size: 8px; }
+  body.schedule-print-preview #printBoard .print-day-cell { height: 35px; }
+  body.schedule-print-preview #printBoard .print-shift { min-height: 25px; font-size: 7px; }
+  body.schedule-print-preview #printBoard .print-shift strong { font-size: 7px; }
+  body.schedule-print-preview #printBoard .print-shift span { font-size: 6px; }
+}
+@media print {
+  body.print-mode #printBoard .print-branch:not(:last-child) {
+    break-after: auto !important;
+    page-break-after: auto !important;
+  }
+  body.print-mode #printBoard .print-branch {
+    break-inside: avoid-page;
+    page-break-inside: avoid;
+    margin-bottom: 3mm !important;
+  }
+  body.print-mode #printBoard .print-table { font-size: 5.8pt !important; }
+  body.print-mode #printBoard .print-table th,
+  body.print-mode #printBoard .print-table td { padding: .8mm .5mm !important; }
+  body.print-mode #printBoard .print-day-cell { height: 10mm !important; }
+  body.print-mode #printBoard .print-shift { min-height: 7mm !important; padding: .5mm .2mm !important; }
+}
