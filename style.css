@@ -306,3 +306,65 @@ input[type=checkbox]{width:17px;min-height:17px;height:17px;padding:0;accent-col
 
 .brand-mark-image{display:block;width:49px;height:49px;border-radius:15px;object-fit:cover;box-shadow:0 5px 16px #0002}
 @media(max-width:700px){.brand-mark-image{width:43px;height:43px;border-radius:13px}}
+
+
+/* December 2026 – clearer employee link, roster and management controls */
+.weekly-matrix{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
+.employee-card-edit{align-items:stretch;gap:12px}
+.employee-card-edit .employee-card-main{flex:1;min-width:0}
+.employee-phone-edit{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:7px;margin-top:9px;max-width:360px}
+.employee-phone-edit label{display:grid;gap:5px;margin:0;font-size:10px;font-weight:800;color:#776345}
+.employee-phone-edit input{min-height:36px;padding:8px 10px;font-size:13px;direction:ltr;text-align:left}
+.employee-phone-edit .mini-btn{min-height:36px;white-space:nowrap;background:#f2e5c5;border-color:#dfc894;color:#644a18}
+.employee-card-edit .employee-actions{max-width:170px}
+.employee-actions .removeEmployeeBranch{background:#fff6e8;border-color:#ead9b6;color:#805e25}
+.employee-actions .deleteEmployee{background:#f9e9e6;border-color:#ebc8c2;color:#922e2b}
+.worker-card{width:min(100%,720px);padding:clamp(14px,3vw,26px);border-radius:22px}
+.worker-brand{padding:9px 0 20px}
+.worker-brand h1{font-size:clamp(27px,6vw,35px);letter-spacing:-.4px}
+.worker-brand .kicker{letter-spacing:2.1px}
+.worker-weekbar{gap:10px;padding:14px 0}
+.worker-weekbar strong{font-size:clamp(13px,3vw,16px);font-weight:900;text-align:center;line-height:1.4}
+.worker-weekbar .btn{min-width:104px;padding:11px 12px;white-space:nowrap}
+.worker-schedule{display:grid;grid-template-columns:1fr;gap:11px;padding:15px 0 19px}
+.worker-day{width:100%;padding:14px 15px;border:1px solid #e4d8c4;border-radius:16px;background:linear-gradient(145deg,#fffefa,#fffaf1);box-shadow:0 4px 13px rgba(65,47,22,.055);overflow:hidden}
+.worker-day-title{align-items:center;padding-bottom:10px;margin-bottom:2px;border-bottom:1px solid #ede3d4;gap:10px}
+.worker-day-title strong{font-size:15px;font-weight:900;color:#30271d}
+.worker-day-title span{font-size:12px;color:#92846e}
+.worker-shift{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:7px 12px;padding:12px 2px;border-bottom:1px solid #eee5d8;font-size:13px}
+.worker-shift:last-child{border-bottom:0}
+.worker-shift strong{font-size:14px;line-height:1.4;color:#342b20}
+.worker-shift bdi{font-size:15px;font-weight:900;color:#77561f;white-space:nowrap;background:#f7edda;border:1px solid #ebddbf;border-radius:9px;padding:7px 9px}
+.worker-shift small{grid-column:1/-1;font-size:11px;color:#8b7f6d;line-height:1.5}
+.worker-day .empty-day{padding:12px 2px;text-align:right;font-size:12px;color:#938773}
+.worker-response{border-top:1px solid #e7dcc8;padding-top:19px}
+.worker-response h2{font-size:19px;color:#332a1f}
+.worker-response>.btn{min-height:48px;font-size:14px}
+.constraint-box{border:1px solid #e8dcc7;background:linear-gradient(145deg,#faf3e7,#f5eddf);padding:15px;border-radius:15px}
+.form-feedback{font-size:12px;font-weight:700}
+@media(max-width:760px){
+ .worker-card{margin:10px auto;padding:14px 12px;border-radius:19px}
+ .worker-weekbar{gap:6px}
+ .worker-weekbar .btn{min-width:0;padding:10px 9px;font-size:11px}
+ .worker-schedule{grid-template-columns:1fr!important;gap:10px}
+ .worker-day{padding:13px}
+ .worker-day-title strong{font-size:14px}
+ .worker-shift{grid-template-columns:minmax(0,1fr) auto;gap:7px;padding:11px 1px}
+ .worker-shift strong{font-size:13px}
+ .worker-shift bdi{font-size:14px;padding:7px}
+ .employee-card-edit{display:grid;grid-template-columns:minmax(0,1fr)}
+ .employee-card-edit .employee-actions{max-width:none;display:flex;flex-direction:row;flex-wrap:wrap;gap:6px}
+ .employee-card-edit .employee-actions .mini-btn{flex:0 1 auto;max-width:100%}
+ .employee-phone-edit{max-width:none;grid-template-columns:minmax(0,1fr) auto}
+ .weekly-matrix{border-radius:12px}
+ .roster-matrix{min-width:850px}
+}
+@media(max-width:390px){
+ .worker-card{padding:12px 10px}
+ .worker-weekbar .btn{font-size:10px;padding:9px 7px}
+ .worker-weekbar strong{font-size:12px}
+ .worker-shift{grid-template-columns:minmax(0,1fr);gap:7px}
+ .worker-shift bdi{justify-self:start}
+ .employee-phone-edit{grid-template-columns:minmax(0,1fr)}
+ .employee-phone-edit .mini-btn{width:100%}
+}
