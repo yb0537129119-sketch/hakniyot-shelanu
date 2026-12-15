@@ -53,13 +53,35 @@ function renderApp(){
   renderBranchTabs();renderBranchChoices();renderEmployees();renderEmployeeSelects();renderSchedule();renderWarnings();renderConfirmations();renderDashboard();renderLeaveRequests();renderAttendance();renderAudit();
   if(all)loadManagers().catch(()=>{});
 }
+function selectManagerBranch(branchId){
+  if(!branchId||!state.branches.some(b=>b.id===branchId))return;
+  state.branch=branchId;
+  $("branchSelect").value=branchId;
+  loadData().catch(e=>alert(e.message));
+}
+function branchEmployees(branchId){
+  const linked=state.employees.filter(e=>e.active!==false&&(e.branches||[]).some(b=>b.id===branchId));
+  if(linked.length)return linked;
+  const assigned=new Set(state.assignments.filter(a=>a.branch_id===branchId).map(a=>a.employee_id));
+  return state.employees.filter(e=>e.active!==false&&assigned.has(e.id));
+}
+function renderBranchPicker(){
+  const weekEnd=addDays(state.weekStart,6);
+  const cards=state.branches.map(branch=>{
+    const employees=branchEmployees(branch.id);
+    const shifts=state.assignments.filter(a=>a.branch_id===branch.id&&a.shift_date>=state.weekStart&&a.shift_date<=weekEnd);
+    const hours=shifts.filter(a=>a.slot!=="off").reduce((sum,a)=>sum+hoursBetween(a.start_time,a.end_time),0);
+    return '<button type="button" class="branch-picker-card" data-open-branch="'+esc(branch.id)+'"><span class="branch-picker-top"><strong>'+esc(branch.name)+'</strong><span class="branch-picker-arrow">←</span></span><span class="branch-picker-stats"><b>'+employees.length+'</b> עובדים <i>·</i> <b>'+shifts.length+'</b> שיבוצים <i>·</i> <b>'+hours.toFixed(1)+'</b> שעות</span><span class="branch-picker-hint">לחיצה לפתיחת סידור הסניף</span></button>';
+  }).join("");
+  return '<section class="branch-picker"><div class="branch-picker-heading"><p class="kicker">ניהול לפי סניף</p><h3>באיזה סניף תרצה לצפות?</h3><p>כל טבלת משמרות מציגה את עובדי הסניף הנבחר בלבד.</p></div><div class="branch-picker-grid">'+(cards||'<div class="empty-state">לא הוגדרו סניפים במערכת.</div>')+'</div></section>';
+}
 function renderBranchTabs(){
-  const options=[{id:"",name:"כל הסניפים"},...state.branches];
+  const options=state.user?.role==="owner"?state.branches:[{id:"",name:"כל הסניפים שלי"},...state.branches];
   $("branchTabs").innerHTML=options.map(b=>'<button type="button" class="branch-tab '+(state.branch===b.id?"active":"")+'" data-branch="'+esc(b.id)+'">'+esc(b.name)+'</button>').join("");
   document.querySelectorAll(".branch-tab").forEach(btn=>btn.onclick=()=>{
     if(state.branch===btn.dataset.branch)return;
-    state.branch=btn.dataset.branch;$("branchSelect").value=state.branch;
-    loadData().catch(e=>alert(e.message));
+    if(!btn.dataset.branch)return;
+    selectManagerBranch(btn.dataset.branch);
   });
 }
 function setScheduleView(mode){
@@ -71,8 +93,14 @@ function setScheduleView(mode){
   $("dayViewBtn").classList.toggle("btn-ghost",table);
 }
 function renderWeeklyMatrix(){
+  if(state.user?.role==="owner"&&!state.branch){
+    $("weeklyMatrix").innerHTML=renderBranchPicker();
+    $("weeklyMatrix").querySelectorAll("[data-open-branch]").forEach(btn=>btn.onclick=()=>selectManagerBranch(btn.dataset.openBranch));
+    $("weeklyMatrix").hidden=false;$("schedule").hidden=true;
+    return;
+  }
   const days=Array.from({length:7},(_,i)=>addDays(state.weekStart,i));
-  const weekEnd=days[6],employees=state.employees.filter(e=>e.active!==false);
+  const weekEnd=days[6],employees=state.branch?branchEmployees(state.branch):state.employees.filter(e=>e.active!==false);
   const visibleBranchIds=state.branch?[state.branch]:state.branches.map(b=>b.id);
   const visibleBranches=new Set(visibleBranchIds);
   if(!employees.length){$("weeklyMatrix").innerHTML='<div class="empty-state">עדיין לא הוגדרו עובדים בסניף הזה.</div>';return}
@@ -156,6 +184,11 @@ function renderEmployees(){
 
 function renderSchedule(){
   renderWeeklyMatrix();
+  if(state.user?.role==="owner"&&!state.branch){
+    $("schedule").innerHTML=renderBranchPicker();
+    $("schedule").querySelectorAll("[data-open-branch]").forEach(btn=>btn.onclick=()=>selectManagerBranch(btn.dataset.openBranch));
+    return;
+  }
   const days=Array.from({length:7},(_,i)=>addDays(state.weekStart,i));
   const branches=state.branch?[state.branch]:state.branches.map(b=>b.id);
   $("schedule").innerHTML=days.map(date=>{
