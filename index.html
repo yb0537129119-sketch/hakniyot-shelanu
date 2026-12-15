@@ -9,7 +9,7 @@
   <link rel="manifest" href="/manifest.json?v=bereshit-ios-20261215">
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=bereshit-ios-20261215">
   <link rel="icon" href="/apple-touch-icon.png?v=bereshit-ios-20261215" type="image/png">
-  <link rel="stylesheet" href="/style.css?v=bereshit-audit-20261215-12">
+  <link rel="stylesheet" href="/style.css?v=bereshit-ops-20261215-13">
   <title>בראשית | מערכת משמרות</title>
 </head>
 <body>
@@ -93,6 +93,18 @@
         <div id="branchTabs" class="branch-tabs" aria-label="בחירת סניף"></div>
       </section>
 
+      <section class="dashboard-panel panel">
+        <div class="dashboard-heading">
+          <div><p class="kicker">מרכז הבקרה</p><h2 id="dashboardGreeting">תמונת מצב שבועית</h2><p id="dashboardSubheading" class="muted">כל מה שדורש תשומת לב במקום אחד.</p></div>
+          <span id="dashboardDate" class="dashboard-date"></span>
+        </div>
+        <div id="dashboardCards" class="dashboard-cards"></div>
+        <div class="dashboard-bottom">
+          <div><h3>מה דורש טיפול?</h3><div id="dashboardActions" class="dashboard-actions"></div></div>
+          <div><h3>תמונת מצב לפי סניף</h3><div id="dashboardBranches" class="dashboard-branches"></div></div>
+        </div>
+      </section>
+
       <section class="metric-grid">
         <article class="metric-card"><span>משמרות בשבוע</span><strong id="metricShifts">0</strong><small>בשבוע הנבחר</small></article>
         <article class="metric-card"><span>עובדים משובצים</span><strong id="metricPeople">0</strong><small>עובדים שונים</small></article>
@@ -118,6 +130,14 @@
           <section class="panel">
             <div class="panel-heading"><div><p class="kicker">אישורי עובדים</p><h2>אישורי עובדים ואילוצים</h2></div></div>
             <div id="confirmationsList" class="confirmations-list"><div class="empty-state">טוען אישורים...</div></div>
+          </section>
+          <section class="panel">
+            <div class="panel-heading"><div><p class="kicker">בקשות עובדים</p><h2>חופשות והיעדרויות</h2></div><span class="panel-icon">◷</span></div>
+            <div id="leaveRequestsList" class="manager-requests"><div class="empty-state">טוען בקשות...</div></div>
+          </section>
+          <section class="panel">
+            <div class="panel-heading"><div><p class="kicker">נוכחות בפועל</p><h2>דיווחי כניסה ויציאה</h2></div><span class="panel-icon">◷</span></div>
+            <div id="attendanceList" class="manager-requests"><div class="empty-state">טוען דיווחי נוכחות...</div></div>
           </section>
         </div>
 
@@ -229,6 +249,15 @@
             <textarea id="workerConstraintNote" rows="3" maxlength="500" placeholder="פירוט האילוץ (לא חובה)"></textarea>
             <button id="workerConstraintBtn" class="btn btn-soft full">שליחת אילוץ למנהל</button>
           </div>
+          <div class="constraint-box worker-leave-box">
+            <h3>בקשת חופשה / היעדרות</h3>
+            <p class="muted tiny">הבקשה תועבר למנהל הסניף לאישור. חופשה מאושרת תופיע בבקרת השיבוץ.</p>
+            <label>סניף<select id="workerLeaveBranch" required></select></label>
+            <div class="time-pair"><label>מתאריך<input id="workerLeaveStart" type="date" required></label><label>עד תאריך<input id="workerLeaveEnd" type="date" required></label></div>
+            <label>סיבה<textarea id="workerLeaveReason" rows="2" maxlength="500" placeholder="סיבה לבקשה"></textarea></label>
+            <button id="workerLeaveSubmit" class="btn btn-soft full" type="button">שליחת בקשת חופשה</button>
+            <div id="workerLeaveHistory" class="worker-leave-history"></div>
+          </div>
           <p id="workerFeedback" class="form-feedback" role="status"></p>
         </section>
       </div>
@@ -262,6 +291,6 @@
     </section>
   </div>
 
-  <script src="/app.js?v=bereshit-audit-20261215-12"></script>
+  <script src="/app.js?v=bereshit-ops-20261215-13"></script>
 </body>
 </html>
