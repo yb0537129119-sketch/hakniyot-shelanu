@@ -685,3 +685,17 @@ input[type=checkbox]{width:17px;min-height:17px;height:17px;padding:0;accent-col
     min-width: 760px !important;
   }
 }
+
+
+/* Printed weekly roster: one full-width branch per page keeps employee and day columns legible. */
+@media print {
+  body.print-mode #printBoard .print-branches {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 0 !important;
+  }
+  body.print-mode #printBoard .print-branch {
+    width: 100% !important;
+    max-width: none !important;
+  }
+}
