@@ -426,3 +426,45 @@ input[type=checkbox]{width:17px;min-height:17px;height:17px;padding:0;accent-col
   .metric-card strong { font-size: 20px; }
   .panel { padding: 12px; }
 }
+
+
+/* Compact roster: fit all seven days inside an iPhone screen */
+@media (max-width: 760px) {
+  .weekly-matrix {
+    width: 100% !important;
+    max-width: 100% !important;
+    overflow: hidden !important;
+    padding: 0 !important;
+  }
+  .roster-matrix {
+    display: grid !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    grid-template-columns: minmax(58px, 1.7fr) repeat(7, minmax(0, 1fr)) minmax(25px, .65fr) !important;
+    gap: 1px;
+    border-radius: 9px;
+  }
+  .roster-cell { padding: 4px 1px !important; min-width: 0 !important; }
+  .roster-head { min-height: 43px !important; font-size: 8px !important; gap: 2px !important; }
+  .roster-head small { font-size: 6px !important; }
+  .roster-employee { min-height: 59px !important; padding: 4px 3px !important; gap: 3px !important; }
+  .roster-employee strong { font-size: 8px !important; line-height: 1.15; }
+  .roster-employee small { font-size: 6px !important; line-height: 1.1; }
+  .roster-day-cell { min-height: 59px !important; padding: 3px 1px 13px !important; }
+  .roster-day-shifts { gap: 2px !important; }
+  .roster-shift { min-height: 35px !important; padding: 3px 0 !important; border-radius: 5px !important; gap: 2px !important; }
+  .roster-shift strong { font-size: 7px !important; line-height: 1.05; }
+  .roster-shift bdi { font-size: 5.5px !important; white-space: normal !important; line-height: 1.05; }
+  .roster-add { font-size: 10px !important; bottom: 1px !important; }
+  .roster-hours { font-size: 8px !important; }
+}
+@media (max-width: 390px) {
+  .roster-matrix {
+    grid-template-columns: minmax(53px, 1.7fr) repeat(7, minmax(0, 1fr)) minmax(22px, .6fr) !important;
+  }
+  .roster-employee strong { font-size: 7px !important; }
+  .roster-employee small { font-size: 5.5px !important; }
+  .roster-shift strong { font-size: 6px !important; }
+  .roster-shift bdi { font-size: 5px !important; }
+}
