@@ -811,3 +811,140 @@ input[type=checkbox]{width:17px;min-height:17px;height:17px;padding:0;accent-col
   .manager-accordion-toggle h2 { font-size: 15px; }
   .manager-accordion-hint { font-size: 9px; }
 }
+
+
+/* Robust same-tab hours report preview and native PDF export (iOS/Android/Desktop). */
+#hoursPrintBoard[hidden] { display: none !important; }
+body.hours-print-mode { overflow: hidden; }
+body.hours-print-mode * { visibility: hidden !important; }
+body.hours-print-mode #hoursPrintBoard,
+body.hours-print-mode #hoursPrintBoard * { visibility: visible !important; }
+body.hours-print-mode #hoursPrintBoard {
+  display: block !important;
+  position: fixed;
+  z-index: 99999;
+  inset: 0;
+  overflow: auto;
+  padding: 14px;
+  background: #eee8dc;
+  color: #30271d;
+  direction: rtl;
+}
+.hours-preview-actions {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 9px;
+  padding: 10px;
+  margin: 0 auto 12px;
+  max-width: 1120px;
+  border: 1px solid #e3d4b7;
+  border-radius: 13px;
+  background: #fffdf8;
+  box-shadow: 0 5px 18px rgba(62,45,15,.08);
+}
+.hours-preview-actions span { flex-basis: 100%; text-align: center; color: #897a60; font-size: 11px; }
+.hours-report {
+  width: min(1120px,100%);
+  margin: 0 auto;
+  padding: 24px;
+  border: 1px solid #e4d8c4;
+  border-radius: 15px;
+  background: #fff;
+  box-shadow: 0 8px 28px rgba(62,45,15,.07);
+  color: #30271d;
+  font: 12px/1.45 Arial,sans-serif;
+}
+.hours-report-header { border-bottom: 3px solid #b58a24; padding: 0 0 13px; margin-bottom: 14px; }
+.hours-report-brand { font-size: 23px; font-weight: 900; color: #30271d; }
+.hours-report-header p { margin: 3px 0; color: #806016; font-weight: 800; }
+.hours-report-header h1 { margin: 5px 0; font-size: 20px; }
+.hours-report-header span { color: #796b54; }
+.hours-report-summary { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; margin: 12px 0 18px; }
+.hours-report-summary>div { display: grid; gap: 3px; padding: 9px; border: 1px solid #e8ddc9; border-radius: 9px; background: #fcf8ef; min-width: 0; }
+.hours-report-summary small { color: #887653; font-size: 10px; }
+.hours-report-summary strong { font-size: 14px; overflow-wrap: anywhere; }
+.hours-branch { margin: 0 0 20px; }
+.hours-branch-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 12px; border-right: 5px solid #b58a24; background: #f1e6cd; break-inside: avoid; }
+.hours-branch-head h2 { margin: 0; font-size: 16px; }
+.hours-branch-head p { margin: 3px 0 0; color: #796b54; font-size: 10px; }
+.hours-branch-head>div:last-child { display: flex; align-items: baseline; gap: 5px; flex-wrap: wrap; justify-content: flex-end; }
+.hours-branch-head>div:last-child strong { font-size: 12px; }
+.hours-branch-head>div:last-child small { color: #796b54; font-size: 9px; margin-left: 8px; }
+.hours-report h3 { margin: 10px 0 5px; color: #73571d; font-size: 12px; }
+.hours-report table { width: 100%; border-collapse: collapse; table-layout: fixed; margin: 0 0 10px; font-size: 10px; }
+.hours-report th,.hours-report td { border: 1px solid #d9cbaa; padding: 5px 6px; text-align: right; vertical-align: middle; overflow-wrap: anywhere; }
+.hours-report thead { display: table-header-group; }
+.hours-report th { background: #f7f0df; color: #65512b; font-weight: 800; }
+.hours-report tbody tr:nth-child(even) { background: #fdfaf3; }
+.hours-report tbody tr { break-inside: avoid; page-break-inside: avoid; }
+.hours-report tfoot { display: table-row-group; }
+.hours-report tfoot th,.hours-report tfoot td { background: #f1e6cd; font-weight: 900; }
+.hours-report .employee-name { font-weight: 800; }
+.hours-report .number { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hours-report .time { direction: ltr; text-align: center; white-space: nowrap; }
+.hours-summary-table th:first-child { width: 28%; }
+.hours-details-table th:nth-child(1) { width: 13%; }
+.hours-details-table th:nth-child(2) { width: 20%; }
+.hours-details-table th:nth-child(3) { width: 11%; }
+.hours-details-table th:nth-child(4) { width: 12%; }
+.hours-details-table th:nth-child(5) { width: 13%; }
+.hours-details-table th:nth-child(6) { width: 19%; }
+.hours-details-table th:nth-child(7) { width: 12%; }
+.hours-report-empty { padding: 30px; text-align: center; border: 1px dashed #d9cbaa; color: #897a60; }
+.hours-report-footer { border-top: 2px solid #b58a24; padding-top: 8px; margin-top: 18px; color: #796b54; font-size: 9px; text-align: center; line-height: 1.6; }
+@media(max-width:600px) {
+  body.hours-print-mode #hoursPrintBoard { padding: 8px; }
+  .hours-report { padding: 13px; }
+  .hours-report-summary { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .hours-report table { min-width: 760px; }
+  .hours-branch { overflow-x: auto; }
+  .hours-preview-actions { justify-content: stretch; }
+  .hours-preview-actions button { flex: 1; }
+}
+@page { size: A4 landscape; margin: 9mm; }
+@media print {
+  body.hours-print-mode { overflow: visible !important; background: #fff !important; }
+  body.hours-print-mode * { visibility: hidden !important; }
+  body.hours-print-mode #hoursPrintBoard,
+  body.hours-print-mode #hoursPrintBoard * { visibility: visible !important; }
+  body.hours-print-mode #hoursPrintBoard {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    overflow: visible !important;
+    width: 100% !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: #fff !important;
+  }
+  body.hours-print-mode .hours-preview-actions { display: none !important; }
+  body.hours-print-mode .hours-report {
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    font-size: 8pt !important;
+  }
+  body.hours-print-mode .hours-report-header { margin-bottom: 4mm !important; padding-bottom: 3mm !important; }
+  body.hours-print-mode .hours-report-brand { font-size: 16pt !important; }
+  body.hours-print-mode .hours-report-header h1 { font-size: 14pt !important; }
+  body.hours-print-mode .hours-report-summary { grid-template-columns: repeat(6,minmax(0,1fr)) !important; gap: 2mm !important; margin: 3mm 0 4mm !important; }
+  body.hours-print-mode .hours-report-summary>div { padding: 2mm !important; border-radius: 1mm !important; }
+  body.hours-print-mode .hours-report-summary strong { font-size: 9pt !important; }
+  body.hours-print-mode .hours-branch { overflow: visible !important; margin-bottom: 5mm !important; }
+  body.hours-print-mode .hours-branch-head { padding: 2mm 3mm !important; }
+  body.hours-print-mode .hours-report h3 { font-size: 8pt !important; margin: 2mm 0 1mm !important; }
+  body.hours-print-mode .hours-report table { min-width: 0 !important; width: 100% !important; font-size: 7pt !important; margin-bottom: 2mm !important; }
+  body.hours-print-mode .hours-report th,
+  body.hours-print-mode .hours-report td { padding: 1.1mm 1.3mm !important; }
+  body.hours-print-mode .hours-report-footer { margin-top: 3mm !important; padding-top: 2mm !important; font-size: 6.5pt !important; }
+  body.hours-print-mode * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+}
