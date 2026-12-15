@@ -650,3 +650,38 @@ input[type=checkbox]{width:17px;min-height:17px;height:17px;padding:0;accent-col
   .worker-leave-box .time-pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 }
 \n.employee-profile-grid{grid-template-columns:repeat(4,minmax(0,1fr))}@media(max-width:600px){.employee-profile-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}\n
+
+/* Mobile weekly board: keep branch cards readable instead of squeezing seven days. */
+@media screen and (max-width: 760px) {
+  #printBoard .print-branches {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 12px;
+  }
+  #printBoard .print-branch {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+  #printBoard .print-table {
+    width: 760px !important;
+    min-width: 760px !important;
+    table-layout: fixed;
+  }
+  #printBoard .print-branch::after {
+    content: "אפשר להחליק לצדדים כדי לראות את כל ימי השבוע";
+    display: block;
+    padding: 7px 4px 2px;
+    color: #88734d;
+    font-size: 10px;
+    text-align: center;
+  }
+}
+@media screen and (max-width: 390px) {
+  #printBoard .print-table {
+    width: 760px !important;
+    min-width: 760px !important;
+  }
+}
