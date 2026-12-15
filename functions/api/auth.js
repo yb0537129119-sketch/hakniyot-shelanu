@@ -24,7 +24,7 @@ export async function onRequestPost({request,env}) {
       const name=String(d.name||"").trim(),email=String(d.email||"").trim().toLowerCase(),password=String(d.password||"");
       if(name.length<2||name.length>80) return fail("יש להזין שם מלא.");
       if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>190) return fail("כתובת האימייל אינה תקינה.");
-      if(password.length<12) return fail("הסיסמה חייבת להכיל לפחות 12 תווים.");
+      if(!/^\d{5}$/.test(password)) return fail("סיסמת מנהל חייבת להכיל בדיוק 5 ספרות.");
       const id=randomId();
       const created=await db.prepare("INSERT INTO users(id,name,email,role,password_hash,must_change_password) SELECT ?,?,?, 'owner', ?,0 WHERE NOT EXISTS (SELECT 1 FROM users)")
         .bind(id,name,email,await hashPassword(password)).run();
@@ -98,7 +98,7 @@ export async function onRequestPost({request,env}) {
       const credentials=[];
       for(const branch of branches.results||[]) {
         const username="mgr_"+branch.id.replace(/[^a-z0-9]+/gi,"_").toLowerCase();
-        const password=generatedPassword(18),passwordHash=await hashPassword(password);
+        const password=generatedPassword(),passwordHash=await hashPassword(password);
         let account=await db.prepare("SELECT id FROM users WHERE email=?").bind(username).first();
         let managerId;
         if(account) {
