@@ -9,7 +9,7 @@
   <link rel="manifest" href="/manifest.json?v=bereshit-ios-20261215">
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=bereshit-ios-20261215">
   <link rel="icon" href="/apple-touch-icon.png?v=bereshit-ios-20261215" type="image/png">
-  <link rel="stylesheet" href="/style.css?v=bereshit-history-pdf-20261215-11">
+  <link rel="stylesheet" href="/style.css?v=bereshit-audit-20261215-12">
   <title>בראשית | מערכת משמרות</title>
 </head>
 <body>
@@ -152,6 +152,8 @@
                 <button class="btn btn-soft full" type="submit">＋ הוספת עובד</button>
                 <p id="employeeError" class="form-error" role="alert"></p>
               </form>
+              <label class="employee-search"><span>חיפוש עובד לפי שם, טלפון או סניף</span><input id="employeeSearch" type="search" autocomplete="off" placeholder="הקלדת שם או מספר טלפון"></label>
+              <p id="employeeListSummary" class="employee-list-summary" aria-live="polite"></p>
               <div id="employeeList" class="employee-list"></div>
             </div>
           </details>
@@ -260,6 +262,6 @@
     </section>
   </div>
 
-  <script src="/app.js?v=bereshit-history-pdf-20261215-11"></script>
+  <script src="/app.js?v=bereshit-audit-20261215-12"></script>
 </body>
 </html>
