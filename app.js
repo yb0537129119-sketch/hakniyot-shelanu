@@ -505,7 +505,7 @@ function attachEvents(){
           printAction.textContent="🖨️ הדפסה / שמירה כ־PDF";
           alert("לא ניתן לפתוח הדפסה במכשיר הזה: "+(error?.message||"שגיאה"));
         }
-      },{once:true});
+      });
       $("schedulePreviewBack").onclick=closeSchedulePrintPreview;
       window.scrollTo({top:0,behavior:"smooth"});
     }catch(error){
