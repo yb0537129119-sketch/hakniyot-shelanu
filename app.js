@@ -447,15 +447,21 @@ function attachEvents(){
     try{
       preparePrintBoard();
       const board=$("printBoard");
+      board.innerHTML='<div class="print-preview-actions"><button type="button" class="btn btn-primary" id="schedulePreviewPrint">🖨️ הדפסה / שמירה כ־PDF</button><button type="button" class="btn btn-ghost" id="schedulePreviewBack">חזרה למערכת</button><span>באייפון: במסך ההדפסה פותחים שיתוף ובוחרים ״שמירה בקבצים״.</span></div>'+board.innerHTML;
       board.hidden=false;
       board.style.display="block";
-      document.body.classList.add("print-mode");
-      // Call synchronously inside the tap handler; iOS Safari can block delayed print calls.
-      window.print();
+      document.body.classList.add("schedule-print-preview");
+      $("schedulePreviewPrint").onclick=()=>{
+        try{document.body.classList.add("print-mode");window.print()}
+        catch(error){document.body.classList.remove("print-mode");alert("לא ניתן לפתוח הדפסה במכשיר הזה: "+(error?.message||"שגיאה"))}
+      };
+      $("schedulePreviewBack").onclick=closeSchedulePrintPreview;
+      window.scrollTo({top:0,behavior:"smooth"});
     }catch(error){
-      document.body.classList.remove("print-mode");
+      document.body.classList.remove("print-mode","schedule-print-preview");
       $("printBoard").hidden=true;
-      alert("לא ניתן לפתוח את הדפסת הסידור: "+(error?.message||"שגיאה לא ידועה"));
+      $("printBoard").style.display="";
+      alert("לא ניתן להכין את הסידור להדפסה: "+(error?.message||"שגיאה לא ידועה"));
     }
   };
   window.onafterprint=()=>{
