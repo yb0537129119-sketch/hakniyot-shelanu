@@ -162,7 +162,7 @@
             <form id="managerForm" class="form-stack compact">
               <label>שם מנהל<input id="managerName" required maxlength="80"></label>
               <label>שם משתמש לכניסה<input id="managerEmail" type="text" required minlength="4" maxlength="40" placeholder="לדוגמה: manager_branch"></label>
-              <label>סיסמה קבועה (לפחות 12 תווים)<input id="managerPassword" type="password" minlength="12" required></label>
+              <label>סיסמת מנהל (5 ספרות)<input id="managerPassword" type="password" inputmode="numeric" pattern="[0-9]{5}" minlength="5" maxlength="5" autocomplete="new-password" required></label>
               <div id="managerBranchChoices" class="branch-choices"></div>
               <button class="btn btn-primary full" type="submit">יצירת חשבון מנהל</button>
               <p class="muted tiny">הסיסמה נשארת קבועה עד שבעל הרשת יחליט לשנות אותה.</p>
