@@ -40,7 +40,7 @@ async function employeeAction(db,d,request) {
     const to=validDate(d.to)?d.to:new Date(Date.now()+6*86400000).toISOString().slice(0,10);
     if(!checkDateRange(from,to)) return fail("טווח התאריכים אינו תקין.");
     const [shifts,availability,confirmation]=await Promise.all([
-      db.prepare("SELECT a.id,a.shift_date,a.slot,a.start_time,a.end_time,a.notes,a.version,b.name AS branch_name FROM assignments a JOIN branches b ON b.id=a.branch_id WHERE a.employee_id=? AND a.shift_date BETWEEN ? AND ? ORDER BY a.shift_date,a.start_time").bind(worker.id,from,to).all(),
+      db.prepare("SELECT a.id,a.shift_date,a.slot,a.start_time,a.end_time,a.notes,a.version,b.name AS branch_name FROM assignments a JOIN branches b ON b.id=a.branch_id JOIN employee_branches eb ON eb.employee_id=a.employee_id AND eb.branch_id=a.branch_id WHERE a.employee_id=? AND a.shift_date BETWEEN ? AND ? ORDER BY a.shift_date,a.start_time").bind(worker.id,from,to).all(),
       db.prepare("SELECT available_date,reason FROM availability WHERE employee_id=? AND available_date BETWEEN ? AND ? ORDER BY available_date").bind(worker.id,from,to).all(),
       db.prepare("SELECT status,note,updated_at FROM confirmations WHERE employee_id=? AND week_start=?").bind(worker.id,d.weekStart||from).first()
     ]);
@@ -141,6 +141,37 @@ export async function onRequestPost({request,env}) {
     for(const branchId of branches) await db.prepare("INSERT INTO employee_branches(employee_id,branch_id) VALUES(?,?)").bind(id,branchId).run();
     await audit(db,"user",user.id,branches[0],"employee.create","employee",id,null,{id,name,phone,branches});
     return json({ok:true,id});
+  }
+
+  if(action==="updateEmployeePhone") {
+    const employeeId=String(d.employeeId||""),phone=normalizePhone(d.phone);
+    const branches=await db.prepare("SELECT branch_id FROM employee_branches WHERE employee_id=?").bind(employeeId).all();
+    const allowed=(branches.results||[]).filter(x=>canAccessBranch(user,x.branch_id));
+    if(!allowed.length)return fail("אין הרשאה לעובד זה.",403);
+    if(phone&&!/^9725\\d{8}$/.test(phone))return fail("מספר הטלפון אינו תקין. יש להזין מספר נייד ישראלי.");
+    const before=await db.prepare("SELECT id,name,phone FROM employees WHERE id=? AND active=1").bind(employeeId).first();
+    if(!before)return fail("העובד לא נמצא.",404);
+    await db.prepare("UPDATE employees SET phone=? WHERE id=?").bind(phone,employeeId).run();
+    await audit(db,"user",user.id,allowed[0].branch_id,"employee.phone.update","employee",employeeId,before,{...before,phone});
+    return json({ok:true,phone});
+  }
+
+  if(action==="removeEmployeeFromBranch") {
+    const employeeId=String(d.employeeId||""),branchId=String(d.branchId||"");
+    await needBranch(user,branchId);
+    const employee=await db.prepare("SELECT id,name,active FROM employees WHERE id=?").bind(employeeId).first();
+    if(!employee||!employee.active)return fail("העובד לא נמצא או כבר הוסר.",404);
+    const relation=await db.prepare("SELECT 1 AS ok FROM employee_branches WHERE employee_id=? AND branch_id=?").bind(employeeId,branchId).first();
+    if(!relation)return fail("העובד אינו משויך לסניף הזה.",404);
+    await db.prepare("DELETE FROM employee_branches WHERE employee_id=? AND branch_id=?").bind(employeeId,branchId).run();
+    const remaining=await db.prepare("SELECT COUNT(*) AS n FROM employee_branches WHERE employee_id=?").bind(employeeId).first();
+    const archived=Number(remaining?.n||0)===0;
+    if(archived){
+      await db.prepare("UPDATE employees SET active=0 WHERE id=?").bind(employeeId).run();
+      await db.prepare("UPDATE employee_links SET revoked_at=CURRENT_TIMESTAMP WHERE employee_id=? AND revoked_at IS NULL").bind(employeeId).run();
+    }
+    await audit(db,"user",user.id,branchId,"employee.branch.remove","employee",employeeId,{branch_id:branchId,active:1},{branch_id:branchId,removed:true,archived});
+    return json({ok:true,archived});
   }
 
   if(action==="createEmployeeLink") {
