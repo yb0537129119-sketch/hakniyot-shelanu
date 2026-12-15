@@ -197,10 +197,13 @@
             <button id="whatsappTextBtn" class="btn btn-soft full">העתקת סידור לוואטסאפ</button>
             <p class="muted tiny">קובץ CSV נשמר עם BOM לעברית באקסל. PDF נוצר דרך חלון ההדפסה של המכשיר.</p>
           </section>
-          <section class="panel">
-            <div class="panel-heading"><div><p class="kicker">AUDIT TRAIL</p><h2>היסטוריית שינויים</h2></div></div>
-            <div id="auditList" class="audit-list"></div>
-          </section>
+          <details class="panel history-directory">
+            <summary class="panel-heading history-directory-toggle">
+              <div><p class="kicker">מעקב ובקרה</p><h2>היסטוריית שינויים</h2><span class="history-directory-hint">צפייה בפעולות שבוצעו במערכת</span></div>
+              <span class="history-directory-indicator" aria-hidden="true">＋</span>
+            </summary>
+            <div class="history-directory-content"><div id="auditList" class="audit-list"></div></div>
+          </details>
         </aside>
       </section>
       <section id="printBoard" class="print-board" hidden></section>
