@@ -239,6 +239,7 @@ function computeWarnings(){
 }
 function renderWarnings(){
   const warnings=computeWarnings();$("metricAlerts").textContent=warnings.length;
+  const alertsCount=$("alertsCount");if(alertsCount)alertsCount.textContent=warnings.length;
   $("alertsList").innerHTML=warnings.length?warnings.map(w=>'<div class="alert-row"><span class="alert-icon">!</span><span>'+esc(w.text)+'</span></div>').join(""):'<div class="success-state">✓ אין התראות פתוחות בשבוע הנבחר.</div>';
   const rows=weekAssignments(),ids=new Set(rows.map(a=>a.employee_id)),hours=rows.reduce((s,a)=>s+hoursBetween(a.start_time,a.end_time),0);
   $("metricShifts").textContent=rows.length;$("metricPeople").textContent=ids.size;$("metricHours").textContent=hours.toFixed(1);
