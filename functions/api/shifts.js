@@ -149,7 +149,7 @@ export async function onRequestPost({request,env}) {
   checkSameOrigin(request);
   const db=await ensureSchema(env);
   const d=await request.json();
-  if(["employeeView","employeeConfirm","employeeAvailability"].includes(d.action)) return employeeAction(db,d,request);
+  if(["employeeView","employeeConfirm","employeeAvailability","employeeLeaveRequest","employeeClock"].includes(d.action)) return employeeAction(db,d,request);
   const user=await getSession(request,db);
   if(!user) return fail("פג תוקף הכניסה. יש להתחבר מחדש.",401);
   user.db=db;
