@@ -11,6 +11,11 @@ function sunday(s){const x=parseDate(s);x.setDate(x.getDate()-x.getDay());return
 function niceDate(s,opts={weekday:"short",day:"numeric",month:"numeric"}){return parseDate(s).toLocaleDateString("he-IL",opts)}
 function hoursBetween(a,b){if(!a||!b)return 0;const p=a.split(":").map(Number),q=b.split(":").map(Number);return Math.max(0,(q[0]*60+q[1]-p[0]*60-p[1])/60)}
 function timeText(a,b){return '<bdi dir="ltr">'+esc(a)+' - '+esc(b)+'</bdi>'}
+function actualMinutes(record){
+  if(!record?.clock_in||!record?.clock_out)return 0;
+  const start=Date.parse(String(record.clock_in).replace(" ","T")+"Z"),end=Date.parse(String(record.clock_out).replace(" ","T")+"Z");
+  return Number.isFinite(start)&&Number.isFinite(end)?Math.max(0,Math.round((end-start)/60000)):0;
+}
 async function request(url,body){const r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},cache:"no-store",body:JSON.stringify(body)});const data=await r.json().catch(()=>({error:"השרת החזיר תשובה לא תקינה"}));if(!r.ok)throw new Error(data.error||"הפעולה נכשלה");return data}
 const api=body=>request("/api/shifts",body);
 const auth=body=>request("/api/auth",body);
@@ -470,9 +475,15 @@ function makeWeekText(){
 }
 function downloadCsv(){
   const rows=weekAssignments(),map={};
-  rows.forEach(a=>{const key=a.employee_id+"|"+a.branch_id;if(!map[key])map[key]={name:a.employee_name,branch:a.branch_name,hours:0,days:new Set()};map[key].hours+=hoursBetween(a.start_time,a.end_time);map[key].days.add(a.shift_date)});
+  rows.forEach(a=>{
+    const key=a.employee_id+"|"+a.branch_id;
+    if(!map[key])map[key]={name:a.employee_name,branch:a.branch_name,hours:0,actual:0,days:new Set(),pending:0};
+    map[key].hours+=hoursBetween(a.start_time,a.end_time);map[key].days.add(a.shift_date);
+    const record=state.attendance.find(x=>x.assignment_id===a.id);
+    if(record?.clock_out)map[key].actual+=actualMinutes(record);else if(record?.clock_in)map[key].pending++;
+  });
   const quote=x=>'"'+String(x??"").replace(/"/g,'""')+'"';
-  const data=[["שם העובד","סניף","שעות מתוכננות","ימי עבודה"],...Object.values(map).sort((a,b)=>a.name.localeCompare(b.name,"he")).map(e=>[e.name,e.branch,e.hours.toFixed(2),e.days.size])];
+  const data=[["שם העובד","סניף","שעות מתוכננות","שעות בפועל","פער שעות","דיווחים פתוחים","ימי עבודה"],...Object.values(map).sort((a,b)=>a.name.localeCompare(b.name,"he")).map(e=>[e.name,e.branch,e.hours.toFixed(2),(e.actual/60).toFixed(2),(e.actual/60-e.hours).toFixed(2),e.pending,e.days.size])];
   const csv="\uFEFF"+data.map(r=>r.map(quote).join(",")).join("\r\n");
   const blob=new Blob([csv],{type:"text/csv;charset=utf-8;"}),url=URL.createObjectURL(blob),a=document.createElement("a");
   a.href=url;a.download="bereshit-weekly-hours-"+state.weekStart+".csv";a.click();URL.revokeObjectURL(url);
@@ -484,11 +495,13 @@ async function downloadMonthCsv(){
   const groups={};
   (d.assignments||[]).filter(a=>a.slot!=="off").forEach(a=>{
     const key=a.employee_id+"|"+a.branch_id;
-    if(!groups[key])groups[key]={name:a.employee_name,branch:a.branch_name,hours:0,days:new Set()};
+    if(!groups[key])groups[key]={name:a.employee_name,branch:a.branch_name,hours:0,actual:0,days:new Set(),pending:0};
     groups[key].hours+=hoursBetween(a.start_time,a.end_time);groups[key].days.add(a.shift_date);
+    const record=(d.attendance||[]).find(x=>x.assignment_id===a.id);
+    if(record?.clock_out)groups[key].actual+=actualMinutes(record);else if(record?.clock_in)groups[key].pending++;
   });
   const q=x=>'"'+String(x??"").replace(/"/g,'""')+'"';
-  const rows=[["שם העובד","סניף","שעות מתוכננות","ימי עבודה"],...Object.values(groups).sort((a,b)=>a.name.localeCompare(b.name,"he")).map(x=>[x.name,x.branch,x.hours.toFixed(2),x.days.size])];
+  const rows=[["שם העובד","סניף","שעות מתוכננות","שעות בפועל","פער שעות","דיווחים פתוחים","ימי עבודה"],...Object.values(groups).sort((a,b)=>a.name.localeCompare(b.name,"he")).map(x=>[x.name,x.branch,x.hours.toFixed(2),(x.actual/60).toFixed(2),(x.actual/60-x.hours).toFixed(2),x.pending,x.days.size])];
   const blob=new Blob(["\\uFEFF"+rows.map(row=>row.map(q).join(",")).join("\\r\\n")],{type:"text/csv;charset=utf-8;"});
   const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="bereshit-monthly-hours-"+month+".csv";a.click();URL.revokeObjectURL(url);
 }
@@ -504,31 +517,34 @@ async function exportHoursPdf(period){
   try{
     const data=await api({action:"load",branch:state.branch,from,to});
     const assignments=(data.assignments||[]).filter(a=>a.slot!=="off");
+    const attendanceByAssignment=new Map((data.attendance||[]).map(x=>[x.assignment_id,x]));
+    let totalActualMinutes=0;
     if(!assignments.length){win.close();alert("אין שעות עבודה לדוח בתקופה שנבחרה.");return}
     const byBranch=new Map();let totalMinutes=0;
     for(const a of assignments){
       const branch=a.branch_name||"סניף";
       if(!byBranch.has(branch))byBranch.set(branch,new Map());
       const people=byBranch.get(branch);
-      if(!people.has(a.employee_id))people.set(a.employee_id,{name:a.employee_name||"ללא שם",rows:[],days:new Set(),minutes:0});
-      const person=people.get(a.employee_id),duration=Math.round(hoursBetween(a.start_time,a.end_time)*60);
-      person.rows.push(a);person.days.add(a.shift_date);person.minutes+=duration;totalMinutes+=duration;
+      if(!people.has(a.employee_id))people.set(a.employee_id,{name:a.employee_name||"ללא שם",rows:[],days:new Set(),minutes:0,actualMinutes:0});
+      const person=people.get(a.employee_id),duration=Math.round(hoursBetween(a.start_time,a.end_time)*60),record=attendanceByAssignment.get(a.id),actual=actualMinutes(record);
+      person.rows.push(a);person.days.add(a.shift_date);person.minutes+=duration;person.actualMinutes+=actual;totalMinutes+=duration;totalActualMinutes+=actual;
     }
     const fmt=m=>(m/60).toFixed(1)+" שעות";
     const branchHtml=[...byBranch.entries()].sort((a,b)=>a[0].localeCompare(b[0],"he")).map(([branch,people])=>{
       const branchPeople=[...people.values()].sort((a,b)=>a.name.localeCompare(b.name,"he"));
       const branchMinutes=branchPeople.reduce((n,p)=>n+p.minutes,0);
-      const summaryRows=branchPeople.map(p=>'<tr><td><strong>'+esc(p.name)+'</strong></td><td>'+p.rows.length+'</td><td>'+p.days.size+'</td><td class="total">'+fmt(p.minutes)+'</td></tr>').join("");
+      const summaryRows=branchPeople.map(p=>'<tr><td><strong>'+esc(p.name)+'</strong></td><td>'+p.rows.length+'</td><td>'+p.days.size+'</td><td class="total">'+fmt(p.minutes)+'</td><td>'+fmt(p.actualMinutes)+'</td><td>'+fmt(p.actualMinutes-p.minutes)+'</td></tr>').join("");
       const detailRows=branchPeople.flatMap(p=>p.rows.sort((a,b)=>(a.shift_date+a.start_time).localeCompare(b.shift_date+b.start_time)).map(a=>{
-        const duration=Math.round(hoursBetween(a.start_time,a.end_time)*60);
-        return '<tr><td>'+esc(niceDate(a.shift_date,{weekday:"short",day:"numeric",month:"short"}))+'</td><td>'+esc(p.name)+'</td><td>'+esc(SLOT_LABEL[a.slot]||a.slot)+'</td><td class="time"><bdi dir="ltr">'+esc(a.start_time)+'–'+esc(a.end_time)+'</bdi></td><td>'+fmt(duration)+'</td></tr>'
+        const duration=Math.round(hoursBetween(a.start_time,a.end_time)*60),record=attendanceByAssignment.get(a.id),actual=actualMinutes(record);
+        const actualLabel=record?.clock_out?formatClock(record.clock_in)+"–"+formatClock(record.clock_out):record?.clock_in?"כניסה "+formatClock(record.clock_in)+" · פתוח":"לא דווח";
+        return '<tr><td>'+esc(niceDate(a.shift_date,{weekday:"short",day:"numeric",month:"short"}))+'</td><td>'+esc(p.name)+'</td><td>'+esc(SLOT_LABEL[a.slot]||a.slot)+'</td><td class="time"><bdi dir="ltr">'+esc(a.start_time)+'–'+esc(a.end_time)+'</bdi></td><td>'+fmt(duration)+'</td><td>'+esc(actualLabel)+'</td><td>'+(record?.clock_out?fmt(actual):"—")+'</td></tr>'
       })).join("");
-      return '<section class="branch"><div class="branch-head"><h2>'+esc(branch)+'</h2><strong>'+branchPeople.length+' עובדים · '+assignments.filter(a=>a.branch_name===branch).length+' משמרות · '+fmt(branchMinutes)+'</strong></div><h3>סיכום שעות לפי עובד</h3><table><thead><tr><th>עובד</th><th>משמרות</th><th>ימי עבודה</th><th>סה״כ שעות</th></tr></thead><tbody>'+summaryRows+'</tbody></table><h3 class="details-title">פירוט משמרות</h3><table class="details"><thead><tr><th>תאריך</th><th>עובד</th><th>סוג</th><th>שעות</th><th>משך</th></tr></thead><tbody>'+detailRows+'</tbody></table></section>'
+      return '<section class="branch"><div class="branch-head"><h2>'+esc(branch)+'</h2><strong>'+branchPeople.length+' עובדים · '+assignments.filter(a=>a.branch_name===branch).length+' משמרות · '+fmt(branchMinutes)+'</strong></div><h3>סיכום שעות לפי עובד</h3><table><thead><tr><th>עובד</th><th>משמרות</th><th>ימי עבודה</th><th>מתוכנן</th><th>בפועל</th><th>פער</th></tr></thead><tbody>'+summaryRows+'</tbody></table><h3 class="details-title">פירוט משמרות ונוכחות</h3><table class="details"><thead><tr><th>תאריך</th><th>עובד</th><th>סוג</th><th>שעות מתוכננות</th><th>משך מתוכנן</th><th>כניסה–יציאה בפועל</th><th>משך בפועל</th></tr></thead><tbody>'+detailRows+'</tbody></table></section>'
     }).join("");
     const employeeCount=[...byBranch.values()].reduce((n,p)=>n+p.size,0);
     const shiftCount=assignments.length;
     win.document.open();
-    win.document.write('<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>דוח שעות '+(isMonth?"חודשי":"שבועי")+' · קליית בראשית</title><style>@page{size:A4 landscape;margin:10mm}*{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#30271d;margin:0;font-size:10px;line-height:1.4}header{border-bottom:3px solid #b58a24;padding:0 0 10px;margin-bottom:14px}h1{font-size:22px;margin:0 0 5px;color:#806016}header p{margin:3px 0;color:#695735}.summary{display:flex;gap:24px;flex-wrap:wrap;font-weight:bold;margin-top:8px}.branch{margin:0 0 17px;break-inside:auto}.branch-head{display:flex;justify-content:space-between;align-items:center;gap:12px;background:#eee2c4;border-right:5px solid #b58a24;padding:8px 10px;margin-bottom:8px;break-after:avoid}.branch-head h2{font-size:16px;margin:0}.branch-head strong{font-size:10px;color:#695018}h3{font-size:12px;margin:8px 0 4px;color:#73571d}table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:9.5px;margin-bottom:8px}th,td{border:1px solid #d7c9a8;padding:5px 6px;text-align:right;vertical-align:middle;overflow-wrap:anywhere}th{background:#f7f0df;color:#65512b}tbody tr:nth-child(even){background:#fdfaf3}.total{font-weight:900;white-space:nowrap}.time{text-align:center;white-space:nowrap;direction:ltr}.details th:first-child{width:17%}.details th:nth-child(2){width:25%}.details th:nth-child(3){width:16%}.details th:nth-child(4){width:18%}.details th:nth-child(5){width:14%}.actions{display:flex;justify-content:center;margin:0 0 14px}.actions button{border:0;border-radius:9px;padding:10px 18px;background:#b58a24;color:#fff;font-weight:bold;font-size:13px}@media print{.actions{display:none}body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style></head><body><div class="actions"><button onclick="window.print()">🖨️ הדפסה / שמירה כ-PDF</button></div><header><h1>קליית בראשית · דוח שעות '+(isMonth?"חודשי":"שבועי")+'</h1><p>'+esc(label)+'</p><p>'+(state.branch?esc(branchLabel(state.branch)):"כל הסניפים שהמשתמש מורשה לראות")+'</p><div class="summary"><span>עובדים: '+employeeCount+'</span><span>משמרות: '+shiftCount+'</span><span>סה״כ שעות: '+fmt(totalMinutes)+'</span></div></header>'+branchHtml+'<footer style="border-top:2px solid #b58a24;padding-top:8px;margin-top:12px;font-weight:bold">הופק ממערכת ניהול המשמרות של קליית בראשית · '+esc(new Date().toLocaleDateString("he-IL"))+'</footer></body></html>');
+    win.document.write('<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>דוח שעות '+(isMonth?"חודשי":"שבועי")+' · קליית בראשית</title><style>@page{size:A4 landscape;margin:10mm}*{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#30271d;margin:0;font-size:10px;line-height:1.4}header{border-bottom:3px solid #b58a24;padding:0 0 10px;margin-bottom:14px}h1{font-size:22px;margin:0 0 5px;color:#806016}header p{margin:3px 0;color:#695735}.summary{display:flex;gap:24px;flex-wrap:wrap;font-weight:bold;margin-top:8px}.branch{margin:0 0 17px;break-inside:auto}.branch-head{display:flex;justify-content:space-between;align-items:center;gap:12px;background:#eee2c4;border-right:5px solid #b58a24;padding:8px 10px;margin-bottom:8px;break-after:avoid}.branch-head h2{font-size:16px;margin:0}.branch-head strong{font-size:10px;color:#695018}h3{font-size:12px;margin:8px 0 4px;color:#73571d}table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:9.5px;margin-bottom:8px}th,td{border:1px solid #d7c9a8;padding:5px 6px;text-align:right;vertical-align:middle;overflow-wrap:anywhere}th{background:#f7f0df;color:#65512b}tbody tr:nth-child(even){background:#fdfaf3}.total{font-weight:900;white-space:nowrap}.time{text-align:center;white-space:nowrap;direction:ltr}.details th:first-child{width:17%}.details th:nth-child(2){width:25%}.details th:nth-child(3){width:16%}.details th:nth-child(4){width:18%}.details th:nth-child(5){width:14%}.actions{display:flex;justify-content:center;margin:0 0 14px}.actions button{border:0;border-radius:9px;padding:10px 18px;background:#b58a24;color:#fff;font-weight:bold;font-size:13px}@media print{.actions{display:none}body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style></head><body><div class="actions"><button onclick="window.print()">🖨️ הדפסה / שמירה כ-PDF</button></div><header><h1>קליית בראשית · דוח שעות '+(isMonth?"חודשי":"שבועי")+'</h1><p>'+esc(label)+'</p><p>'+(state.branch?esc(branchLabel(state.branch)):"כל הסניפים שהמשתמש מורשה לראות")+'</p><div class="summary"><span>עובדים: '+employeeCount+'</span><span>משמרות: '+shiftCount+'</span><span>שעות מתוכננות: '+fmt(totalMinutes)+'</span><span>שעות בפועל: '+fmt(totalActualMinutes)+'</span><span>פער: '+fmt(totalActualMinutes-totalMinutes)+'</span></div></header>'+branchHtml+'<footer style="border-top:2px solid #b58a24;padding-top:8px;margin-top:12px;font-weight:bold">הופק ממערכת ניהול המשמרות של קליית בראשית · '+esc(new Date().toLocaleDateString("he-IL"))+'</footer></body></html>');
     win.document.close();win.focus();setTimeout(()=>win.print(),650);
   }catch(e){win.document.body.innerHTML='<div dir="rtl" style="font-family:Arial;padding:24px;color:#9f252b">לא ניתן להכין את הדוח: '+esc(e.message)+'</div>';alert("לא ניתן להפיק את דוח השעות: "+e.message)}
 }
