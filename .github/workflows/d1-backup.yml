@@ -1,0 +1,65 @@
+name: Daily D1 backup
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 2 * * *"
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    if: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' && secrets.D1_DATABASE_ID != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Export D1 database
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          DATABASE_ID: ${{ secrets.D1_DATABASE_ID }}
+        run: |
+          set -euo pipefail
+          mkdir -p backups
+          endpoint="https://api.cloudflare.com/client/v4/accounts/$ACCOUNT_ID/d1/database/$DATABASE_ID/export"
+          payload='{"output_format":"polling"}'
+          response="$(curl --fail --silent --show-error -X POST "$endpoint" \
+            -H "Authorization: Bearer $CF_TOKEN" \
+            -H "Content-Type: application/json" \
+            --data "$payload")"
+          status="$(jq -r '.result.status // "error"' <<< "$response")"
+          bookmark="$(jq -r '.result.at_bookmark // empty' <<< "$response")"
+          for attempt in $(seq 1 80); do
+            if [[ "$status" == "complete" ]]; then break; fi
+            if [[ "$status" == "error" || -z "$bookmark" ]]; then
+              echo "Cloudflare D1 export failed: $(jq -r '.result.error // .errors[0].message // "unknown error"' <<< "$response")"
+              exit 1
+            fi
+            sleep 15
+            response="$(curl --fail --silent --show-error -X POST "$endpoint" \
+              -H "Authorization: Bearer $CF_TOKEN" \
+              -H "Content-Type: application/json" \
+              --data "$(jq -nc --arg b "$bookmark" '{output_format:"polling",current_bookmark:$b}')")"
+            status="$(jq -r '.result.status // "error"' <<< "$response")"
+            bookmark="$(jq -r '.result.at_bookmark // empty' <<< "$response")"
+          done
+          if [[ "$status" != "complete" ]]; then
+            echo "D1 export did not complete within the polling window."
+            exit 1
+          fi
+          signed_url="$(jq -r '.result.result.signed_url // empty' <<< "$response")"
+          if [[ -z "$signed_url" ]]; then
+            echo "Cloudflare completed the export without returning a download URL."
+            exit 1
+          fi
+          filename="hakniyot-shelanu-$(date -u +%Y-%m-%d-%H%M%S).sql"
+          curl --fail --silent --show-error -L "$signed_url" -o "backups/$filename"
+          test -s "backups/$filename"
+          echo "Backup created: $filename"
+      - name: Store encrypted workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: hakniyot-shelanu-d1-backup-${{ github.run_id }}
+          path: backups/*.sql
+          if-no-files-found: error
+          retention-days: 30
