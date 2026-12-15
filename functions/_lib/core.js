@@ -27,36 +27,53 @@ export function cookieValue(req,name){for(const part of (req.headers.get("Cookie
 export const sessionCookie=t=>"bc_session="+t+"; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=604800";
 export const clearSessionCookie=()=>"bc_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0";
 export function checkSameOrigin(req){const o=req.headers.get("Origin");if(o&&o!==new URL(req.url).origin)throw Error("בקשה ממקור לא מורשה")}
+const schemaCache = new WeakMap();
 export async function ensureSchema(env){
- if(!env.DB)throw Error("חיבור D1 בשם DB לא מוגדר ב-Cloudflare Pages");const db=env.DB;
- const sql=[
- "CREATE TABLE IF NOT EXISTS branches(id TEXT PRIMARY KEY,name TEXT NOT NULL UNIQUE,active INTEGER NOT NULL DEFAULT 1,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)",
- "CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,name TEXT NOT NULL,email TEXT NOT NULL COLLATE NOCASE UNIQUE,role TEXT NOT NULL CHECK(role IN ('owner','manager')),password_hash TEXT NOT NULL,must_change_password INTEGER NOT NULL DEFAULT 0,active INTEGER NOT NULL DEFAULT 1,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)",
- "CREATE TABLE IF NOT EXISTS user_branches(user_id TEXT NOT NULL,branch_id TEXT NOT NULL,PRIMARY KEY(user_id,branch_id),FOREIGN KEY(user_id) REFERENCES users(id),FOREIGN KEY(branch_id) REFERENCES branches(id))",
- "CREATE TABLE IF NOT EXISTS employees(id TEXT PRIMARY KEY,name TEXT NOT NULL,phone TEXT NOT NULL DEFAULT '',active INTEGER NOT NULL DEFAULT 1,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)",
- "CREATE TABLE IF NOT EXISTS employee_branches(employee_id TEXT NOT NULL,branch_id TEXT NOT NULL,PRIMARY KEY(employee_id,branch_id),FOREIGN KEY(employee_id) REFERENCES employees(id),FOREIGN KEY(branch_id) REFERENCES branches(id))",
- "CREATE TABLE IF NOT EXISTS employee_links(id TEXT PRIMARY KEY,employee_id TEXT NOT NULL,token_hash TEXT NOT NULL UNIQUE,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,revoked_at TEXT,FOREIGN KEY(employee_id) REFERENCES employees(id))",
- "CREATE TABLE IF NOT EXISTS schedule_defaults(branch_id TEXT NOT NULL,weekday INTEGER NOT NULL,slot TEXT NOT NULL,start_time TEXT NOT NULL,end_time TEXT NOT NULL,PRIMARY KEY(branch_id,weekday,slot))",
- "CREATE TABLE IF NOT EXISTS assignments(id TEXT PRIMARY KEY,employee_id TEXT NOT NULL,branch_id TEXT NOT NULL,shift_date TEXT NOT NULL,slot TEXT NOT NULL,start_time TEXT NOT NULL,end_time TEXT NOT NULL,notes TEXT NOT NULL DEFAULT '',version INTEGER NOT NULL DEFAULT 1,created_by TEXT NOT NULL,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,FOREIGN KEY(employee_id) REFERENCES employees(id),FOREIGN KEY(branch_id) REFERENCES branches(id))",
- "CREATE UNIQUE INDEX IF NOT EXISTS idx_assignments_employee_date_slot ON assignments(employee_id,shift_date,slot) WHERE slot<>'off'",
- "CREATE UNIQUE INDEX IF NOT EXISTS idx_assignments_employee_day_off ON assignments(employee_id,shift_date) WHERE slot='off'",
- "CREATE TRIGGER IF NOT EXISTS trg_shift_blocked_by_day_off_insert BEFORE INSERT ON assignments WHEN NEW.slot<>'off' AND EXISTS(SELECT 1 FROM assignments WHERE employee_id=NEW.employee_id AND shift_date=NEW.shift_date AND slot='off') BEGIN SELECT RAISE(ABORT,'employee_day_off_conflict'); END",
- "CREATE TRIGGER IF NOT EXISTS trg_day_off_blocked_by_shifts_insert BEFORE INSERT ON assignments WHEN NEW.slot='off' AND EXISTS(SELECT 1 FROM assignments WHERE employee_id=NEW.employee_id AND shift_date=NEW.shift_date AND slot<>'off') BEGIN SELECT RAISE(ABORT,'employee_day_off_conflict'); END",
- "CREATE TRIGGER IF NOT EXISTS trg_shift_blocked_by_day_off_update BEFORE UPDATE ON assignments WHEN NEW.slot<>'off' AND EXISTS(SELECT 1 FROM assignments WHERE employee_id=NEW.employee_id AND shift_date=NEW.shift_date AND slot='off' AND id<>NEW.id) BEGIN SELECT RAISE(ABORT,'employee_day_off_conflict'); END",
- "CREATE TRIGGER IF NOT EXISTS trg_day_off_blocked_by_shifts_update BEFORE UPDATE ON assignments WHEN NEW.slot='off' AND EXISTS(SELECT 1 FROM assignments WHERE employee_id=NEW.employee_id AND shift_date=NEW.shift_date AND slot<>'off' AND id<>NEW.id) BEGIN SELECT RAISE(ABORT,'employee_day_off_conflict'); END",
- "CREATE INDEX IF NOT EXISTS idx_assignments_date_branch ON assignments(shift_date,branch_id)",
- "CREATE TABLE IF NOT EXISTS availability(id TEXT PRIMARY KEY,employee_id TEXT NOT NULL,available_date TEXT NOT NULL,reason TEXT NOT NULL DEFAULT '',created_by_type TEXT NOT NULL,created_by TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,UNIQUE(employee_id,available_date))",
- "CREATE TABLE IF NOT EXISTS confirmations(employee_id TEXT NOT NULL,week_start TEXT NOT NULL,status TEXT NOT NULL CHECK(status IN ('sent','confirmed','constraint')),note TEXT NOT NULL DEFAULT '',updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(employee_id,week_start))",
- "CREATE TABLE IF NOT EXISTS day_notes(branch_id TEXT NOT NULL,note_date TEXT NOT NULL,text TEXT NOT NULL,updated_by TEXT NOT NULL,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(branch_id,note_date))",
- "CREATE TABLE IF NOT EXISTS audit_log(id TEXT PRIMARY KEY,actor_type TEXT NOT NULL,actor_id TEXT NOT NULL,branch_id TEXT,action TEXT NOT NULL,entity TEXT NOT NULL,entity_id TEXT NOT NULL,before_json TEXT,after_json TEXT,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)",
- "CREATE INDEX IF NOT EXISTS idx_audit_branch_date ON audit_log(branch_id,created_at)",
- "CREATE TABLE IF NOT EXISTS sessions(id TEXT PRIMARY KEY,user_id TEXT NOT NULL,token_hash TEXT NOT NULL UNIQUE,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,expires_at TEXT NOT NULL,revoked_at TEXT,FOREIGN KEY(user_id) REFERENCES users(id))",
- "CREATE TABLE IF NOT EXISTS login_attempts(attempt_key TEXT NOT NULL,attempted_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"
- ];for(const s of sql)await db.prepare(s).run();
- for(const b of PILOT_BRANCHES)await db.prepare("INSERT OR IGNORE INTO branches(id,name,active) VALUES(?,?,1)").bind(b.id,b.name).run();
- const defs=[[0,"morning","09:00","17:00"],[0,"evening","14:00","22:00"],[1,"morning","09:00","17:00"],[1,"evening","14:00","22:00"],[2,"morning","09:00","17:00"],[2,"evening","14:00","22:00"],[3,"morning","09:00","17:00"],[3,"evening","14:00","22:00"],[4,"morning","09:00","17:00"],[4,"evening","14:00","23:00"],[4,"late","18:00","23:00"],[5,"morning","07:30","14:00"]];
- for(const b of PILOT_BRANCHES)for(const d of defs)await db.prepare("INSERT OR IGNORE INTO schedule_defaults(branch_id,weekday,slot,start_time,end_time) VALUES(?,?,?,?,?)").bind(b.id,...d).run();
- return db;
+ if(!env.DB)throw Error("חיבור D1 בשם DB לא מוגדר ב-Cloudflare Pages");
+ const db=env.DB;
+ const cached=schemaCache.get(db);
+ if(cached)return cached;
+ const initialization=(async()=>{
+  const sql=[
+  "CREATE TABLE IF NOT EXISTS branches(id TEXT PRIMARY KEY,name TEXT NOT NULL UNIQUE,active INTEGER NOT NULL DEFAULT 1,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)",
+  "CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,name TEXT NOT NULL,email TEXT NOT NULL COLLATE NOCASE UNIQUE,role TEXT NOT NULL CHECK(role IN ('owner','manager')),password_hash TEXT NOT NULL,must_change_password INTEGER NOT NULL DEFAULT 0,active INTEGER NOT NULL DEFAULT 1,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)",
+  "CREATE TABLE IF NOT EXISTS user_branches(user_id TEXT NOT NULL,branch_id TEXT NOT NULL,PRIMARY KEY(user_id,branch_id),FOREIGN KEY(user_id) REFERENCES users(id),FOREIGN KEY(branch_id) REFERENCES branches(id))",
+  "CREATE TABLE IF NOT EXISTS employees(id TEXT PRIMARY KEY,name TEXT NOT NULL,phone TEXT NOT NULL DEFAULT '',active INTEGER NOT NULL DEFAULT 1,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)",
+  "CREATE TABLE IF NOT EXISTS employee_branches(employee_id TEXT NOT NULL,branch_id TEXT NOT NULL,PRIMARY KEY(employee_id,branch_id),FOREIGN KEY(employee_id) REFERENCES employees(id),FOREIGN KEY(branch_id) REFERENCES branches(id))",
+  "CREATE TABLE IF NOT EXISTS employee_links(id TEXT PRIMARY KEY,employee_id TEXT NOT NULL,token_hash TEXT NOT NULL UNIQUE,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,revoked_at TEXT,FOREIGN KEY(employee_id) REFERENCES employees(id))",
+  "CREATE TABLE IF NOT EXISTS schedule_defaults(branch_id TEXT NOT NULL,weekday INTEGER NOT NULL,slot TEXT NOT NULL,start_time TEXT NOT NULL,end_time TEXT NOT NULL,PRIMARY KEY(branch_id,weekday,slot))",
+  "CREATE TABLE IF NOT EXISTS assignments(id TEXT PRIMARY KEY,employee_id TEXT NOT NULL,branch_id TEXT NOT NULL,shift_date TEXT NOT NULL,slot TEXT NOT NULL,start_time TEXT NOT NULL,end_time TEXT NOT NULL,notes TEXT NOT NULL DEFAULT '',version INTEGER NOT NULL DEFAULT 1,created_by TEXT NOT NULL,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,FOREIGN KEY(employee_id) REFERENCES employees(id),FOREIGN KEY(branch_id) REFERENCES branches(id))",
+  "CREATE UNIQUE INDEX IF NOT EXISTS idx_assignments_employee_date_slot ON assignments(employee_id,shift_date,slot) WHERE slot<>'off'",
+  "CREATE UNIQUE INDEX IF NOT EXISTS idx_assignments_employee_day_off ON assignments(employee_id,shift_date) WHERE slot='off'",
+  "CREATE TRIGGER IF NOT EXISTS trg_shift_blocked_by_day_off_insert BEFORE INSERT ON assignments WHEN NEW.slot<>'off' AND EXISTS(SELECT 1 FROM assignments WHERE employee_id=NEW.employee_id AND shift_date=NEW.shift_date AND slot='off') BEGIN SELECT RAISE(ABORT,'employee_day_off_conflict'); END",
+  "CREATE TRIGGER IF NOT EXISTS trg_day_off_blocked_by_shifts_insert BEFORE INSERT ON assignments WHEN NEW.slot='off' AND EXISTS(SELECT 1 FROM assignments WHERE employee_id=NEW.employee_id AND shift_date=NEW.shift_date AND slot<>'off') BEGIN SELECT RAISE(ABORT,'employee_day_off_conflict'); END",
+  "CREATE TRIGGER IF NOT EXISTS trg_shift_blocked_by_day_off_update BEFORE UPDATE ON assignments WHEN NEW.slot<>'off' AND EXISTS(SELECT 1 FROM assignments WHERE employee_id=NEW.employee_id AND shift_date=NEW.shift_date AND slot='off' AND id<>NEW.id) BEGIN SELECT RAISE(ABORT,'employee_day_off_conflict'); END",
+  "CREATE TRIGGER IF NOT EXISTS trg_day_off_blocked_by_shifts_update BEFORE UPDATE ON assignments WHEN NEW.slot='off' AND EXISTS(SELECT 1 FROM assignments WHERE employee_id=NEW.employee_id AND shift_date=NEW.shift_date AND slot<>'off' AND id<>NEW.id) BEGIN SELECT RAISE(ABORT,'employee_day_off_conflict'); END",
+  "CREATE INDEX IF NOT EXISTS idx_assignments_date_branch ON assignments(shift_date,branch_id)",
+  "CREATE INDEX IF NOT EXISTS idx_assignments_branch_date ON assignments(branch_id,shift_date)",
+  "CREATE INDEX IF NOT EXISTS idx_assignments_employee_date ON assignments(employee_id,shift_date)",
+  "CREATE TABLE IF NOT EXISTS availability(id TEXT PRIMARY KEY,employee_id TEXT NOT NULL,available_date TEXT NOT NULL,reason TEXT NOT NULL DEFAULT '',created_by_type TEXT NOT NULL,created_by TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,UNIQUE(employee_id,available_date))",
+  "CREATE INDEX IF NOT EXISTS idx_availability_employee_date ON availability(employee_id,available_date)",
+  "CREATE TABLE IF NOT EXISTS confirmations(employee_id TEXT NOT NULL,week_start TEXT NOT NULL,status TEXT NOT NULL CHECK(status IN ('sent','confirmed','constraint')),note TEXT NOT NULL DEFAULT '',updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(employee_id,week_start))",
+  "CREATE TABLE IF NOT EXISTS day_notes(branch_id TEXT NOT NULL,note_date TEXT NOT NULL,text TEXT NOT NULL,updated_by TEXT NOT NULL,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(branch_id,note_date))",
+  "CREATE TABLE IF NOT EXISTS audit_log(id TEXT PRIMARY KEY,actor_type TEXT NOT NULL,actor_id TEXT NOT NULL,branch_id TEXT,action TEXT NOT NULL,entity TEXT NOT NULL,entity_id TEXT NOT NULL,before_json TEXT,after_json TEXT,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)",
+  "CREATE INDEX IF NOT EXISTS idx_audit_branch_date ON audit_log(branch_id,created_at)",
+  "CREATE TABLE IF NOT EXISTS sessions(id TEXT PRIMARY KEY,user_id TEXT NOT NULL,token_hash TEXT NOT NULL UNIQUE,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,expires_at TEXT NOT NULL,revoked_at TEXT,FOREIGN KEY(user_id) REFERENCES users(id))",
+  "CREATE TABLE IF NOT EXISTS login_attempts(attempt_key TEXT NOT NULL,attempted_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)",
+  "CREATE TABLE IF NOT EXISTS app_settings(key TEXT PRIMARY KEY,value TEXT NOT NULL)",
+  "CREATE INDEX IF NOT EXISTS idx_employee_branches_branch_employee ON employee_branches(branch_id,employee_id)",
+  "CREATE INDEX IF NOT EXISTS idx_employee_links_employee_revoked_created ON employee_links(employee_id,revoked_at,created_at)"
+  ];
+  await db.batch(sql.map(statement=>db.prepare(statement)));
+  const defaults=[[0,"morning","09:00","17:00"],[0,"evening","14:00","22:00"],[1,"morning","09:00","17:00"],[1,"evening","14:00","22:00"],[2,"morning","09:00","17:00"],[2,"evening","14:00","22:00"],[3,"morning","09:00","17:00"],[3,"evening","14:00","22:00"],[4,"morning","09:00","17:00"],[4,"evening","14:00","23:00"],[4,"late","18:00","23:00"],[5,"morning","07:30","14:00"]];
+  const initialStatements=[];
+  for(const b of PILOT_BRANCHES)initialStatements.push(db.prepare("INSERT OR IGNORE INTO branches(id,name,active) VALUES(?,?,1)").bind(b.id,b.name));
+  for(const b of PILOT_BRANCHES)for(const d of defaults)initialStatements.push(db.prepare("INSERT OR IGNORE INTO schedule_defaults(branch_id,weekday,slot,start_time,end_time) VALUES(?,?,?,?,?)").bind(b.id,...d));
+  for(let i=0;i<initialStatements.length;i+=50)await db.batch(initialStatements.slice(i,i+50));
+  return db;
+ })();
+ schemaCache.set(db,initialization);
+ try{return await initialization}catch(error){schemaCache.delete(db);throw error}
 }
 export async function getSession(req,db){const raw=cookieValue(req,"bc_session");if(!raw)return null;const th=await sha256(raw),r=await db.prepare("SELECT u.id,u.name,u.email,u.role,u.must_change_password,s.id AS session_id FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.revoked_at IS NULL AND s.expires_at>datetime('now') AND u.active=1").bind(th).first();if(!r)return null;const a=await db.prepare("SELECT branch_id FROM user_branches WHERE user_id=?").bind(r.id).all();return{id:r.id,name:r.name,email:r.email,role:r.role,mustChangePassword:!!r.must_change_password,sessionId:r.session_id,branchIds:(a.results||[]).map(x=>x.branch_id)}}
 export async function createSession(db,userId){const token=randomToken(32),th=await sha256(token),expires=new Date(Date.now()+7*86400000).toISOString().replace("T"," ").slice(0,19);await db.prepare("INSERT INTO sessions(id,user_id,token_hash,expires_at) VALUES(?,?,?,?)").bind(randomId(),userId,th,expires).run();return token}
