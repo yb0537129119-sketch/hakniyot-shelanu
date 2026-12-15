@@ -59,7 +59,7 @@ export async function onRequestPost({request,env}) {
     if(action==="me") return json({user:{id:user.id,name:user.name,email:user.email,role:user.role,mustChangePassword:user.mustChangePassword,branchIds:user.branchIds}});
     if(action==="changePassword") {
       const current=String(d.currentPassword||""),next=String(d.newPassword||"");
-      if(next.length<12) return fail("הסיסמה החדשה חייבת להכיל לפחות 12 תווים.");
+      if(!/^\\d{5}$/.test(next)) return fail("הסיסמה החדשה חייבת להכיל בדיוק 5 ספרות.");
       const row=await db.prepare("SELECT password_hash FROM users WHERE id=?").bind(user.id).first();
       if(!row||!await verifyPassword(current,row.password_hash)) return fail("הסיסמה הנוכחית אינה נכונה.",401);
       await db.prepare("UPDATE users SET password_hash=?,must_change_password=0 WHERE id=?").bind(await hashPassword(next),user.id).run();
@@ -72,7 +72,7 @@ export async function onRequestPost({request,env}) {
       const name=String(d.name||"").trim(),email=String(d.email||"").trim().toLowerCase(),password=String(d.password||"");
       const branchIds=Array.isArray(d.branchIds)?[...new Set(d.branchIds.map(String))]:[];
       if(name.length<2||name.length>80||!/^[a-z0-9._-]{4,40}$/i.test(email)) return fail("יש להזין שם משתמש באנגלית באורך 4 עד 40 תווים.");
-      if(password.length<12) return fail("הסיסמה חייבת להכיל לפחות 12 תווים.");
+      if(!/^\\d{5}$/.test(password)) return fail("סיסמת מנהל חייבת להכיל בדיוק 5 ספרות.");
       if(!branchIds.length||branchIds.length>10) return fail("יש לבחור לפחות סניף אחד.");
       for(const id of branchIds) { const b=await db.prepare("SELECT id FROM branches WHERE id=? AND active=1").bind(id).first();if(!b)return fail("נבחר סניף שאינו פעיל."); }
       const id=randomId();
@@ -84,10 +84,9 @@ export async function onRequestPost({request,env}) {
     }
     if(action==="generateBranchCredentials") {
       if(user.role!=="owner") return fail("רק בעל הרשת יכול להפיק חשבונות למנהלי סניפים.",403);
-      const alphabet="ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%";
-      function generatedPassword(length=18) {
+      function generatedPassword(length=5) {
         const bytes=new Uint8Array(length);crypto.getRandomValues(bytes);
-        let out="";for(const byte of bytes)out+=alphabet[byte%alphabet.length];return out;
+        let out="";for(const byte of bytes)out+=String(bytes[0] % 10);return out;
       }
       const branches=await db.prepare("SELECT id,name FROM branches WHERE active=1 ORDER BY name").all();
       for(const branch of branches.results||[]) {
