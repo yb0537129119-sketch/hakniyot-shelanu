@@ -1015,3 +1015,48 @@ body.schedule-print-preview #printBoard {
 @media print {
   body.print-mode .print-preview-actions { display: none !important; }
 }
+
+
+/* Owner network view: choose a branch first; never combine all branches into one roster. */
+.branch-picker {
+  max-width: 980px;
+  margin: 18px auto;
+  padding: 18px;
+  border: 1px solid #e5d7bd;
+  border-radius: 18px;
+  background: linear-gradient(145deg,#fffdf8,#f7efdf);
+}
+.branch-picker-heading { margin-bottom: 14px; }
+.branch-picker-heading h3 { margin: 3px 0 5px; color: #382d1d; font-size: 19px; }
+.branch-picker-heading p:last-child { margin: 0; color: #897b63; font-size: 12px; }
+.branch-picker-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+.branch-picker-card {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-width: 0;
+  padding: 15px;
+  border: 1px solid #e4d5b8;
+  border-right: 4px solid #b58a24;
+  border-radius: 13px;
+  background: #fffefa;
+  color: #30271d;
+  text-align: right;
+  cursor: pointer;
+  transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease;
+}
+.branch-picker-card:active { transform: scale(.99); }
+.branch-picker-card:hover { border-color: #c6a65f; box-shadow: 0 5px 16px rgba(73,54,20,.08); }
+.branch-picker-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.branch-picker-top strong { font-size: 15px; }
+.branch-picker-arrow { display: grid; place-items: center; width: 29px; height: 29px; border-radius: 9px; background: #f3e8d1; color: #876322; font-size: 18px; }
+.branch-picker-stats { color: #77684f; font-size: 11px; }
+.branch-picker-stats b { color: #4e3d20; font-variant-numeric: tabular-nums; }
+.branch-picker-stats i { margin: 0 3px; color: #c1ad82; font-style: normal; }
+.branch-picker-hint { color: #a1844b; font-size: 10px; }
+@media(max-width:600px) {
+  .branch-picker { margin: 10px 0; padding: 13px; border-radius: 15px; }
+  .branch-picker-heading h3 { font-size: 17px; }
+  .branch-picker-grid { grid-template-columns: minmax(0,1fr); gap: 8px; }
+  .branch-picker-card { padding: 13px; }
+}
