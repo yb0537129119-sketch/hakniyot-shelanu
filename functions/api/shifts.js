@@ -57,14 +57,15 @@ async function employeeAction(db,d,request) {
     const from=validDate(d.from)?d.from:new Date().toISOString().slice(0,10);
     const to=validDate(d.to)?d.to:new Date(Date.now()+6*86400000).toISOString().slice(0,10);
     if(!checkDateRange(from,to)) return fail("טווח התאריכים אינו תקין.");
-    const [shifts,availability,confirmation,branches,attendance]=await Promise.all([
+    const [shifts,availability,confirmation,branches,attendance,leaveRequests]=await Promise.all([
       db.prepare("SELECT a.id,a.shift_date,a.slot,a.start_time,a.end_time,a.notes,a.version,b.name AS branch_name,a.branch_id FROM assignments a JOIN branches b ON b.id=a.branch_id JOIN employee_branches eb ON eb.employee_id=a.employee_id AND eb.branch_id=a.branch_id WHERE a.employee_id=? AND a.shift_date BETWEEN ? AND ? ORDER BY a.shift_date,a.start_time").bind(worker.id,from,to).all(),
       db.prepare("SELECT available_date,reason FROM availability WHERE employee_id=? AND available_date BETWEEN ? AND ? ORDER BY available_date").bind(worker.id,from,to).all(),
       db.prepare("SELECT status,note,updated_at FROM confirmations WHERE employee_id=? AND week_start=?").bind(worker.id,d.weekStart||from).first(),
       db.prepare("SELECT b.id,b.name FROM employee_branches eb JOIN branches b ON b.id=eb.branch_id WHERE eb.employee_id=? AND b.active=1 ORDER BY b.name").bind(worker.id).all(),
-      db.prepare("SELECT assignment_id,clock_in,clock_out,status FROM attendance_records WHERE employee_id=? AND clock_in>=? AND clock_in<?").bind(worker.id,from+" 00:00:00",addDaysForApi(to,1)+" 00:00:00").all()
+      db.prepare("SELECT assignment_id,clock_in,clock_out,status FROM attendance_records WHERE employee_id=? AND clock_in>=? AND clock_in<?").bind(worker.id,from+" 00:00:00",addDaysForApi(to,1)+" 00:00:00").all(),
+      db.prepare("SELECT id,branch_id,start_date,end_date,reason,status,manager_note,created_at FROM leave_requests WHERE employee_id=? ORDER BY created_at DESC LIMIT 20").bind(worker.id).all()
     ]);
-    return json({employee:{name:worker.name},branches:branches.results||[],shifts:shifts.results||[],availability:availability.results||[],attendance:attendance.results||[],confirmation:confirmation||null});
+    return json({employee:{name:worker.name},branches:branches.results||[],shifts:shifts.results||[],availability:availability.results||[],attendance:attendance.results||[],leaveRequests:leaveRequests.results||[],confirmation:confirmation||null});
   }
   if(action==="employeeLeaveRequest") {
     const branchId=String(d.branchId||""),start=String(d.startDate||""),end=String(d.endDate||""),reason=String(d.reason||"").trim().slice(0,500);
@@ -171,8 +172,8 @@ export async function onRequestPost({request,env}) {
     const [assignments,employees,availability,confirmations,dayNotes,defaults,auditRows,leaveRequests,attendance]=await Promise.all([
       db.prepare("SELECT a.*,e.name AS employee_name,b.name AS branch_name FROM assignments a JOIN employees e ON e.id=a.employee_id JOIN branches b ON b.id=a.branch_id WHERE a.branch_id IN ("+allMarks+") AND a.shift_date BETWEEN ? AND ? ORDER BY a.shift_date,a.start_time").bind(...allIds,from,to).all(),
       db.prepare("SELECT e.id,e.name,e.phone,e.active,eb.branch_id,b.name AS branch_name, (SELECT l.created_at FROM employee_links l WHERE l.employee_id=e.id AND l.revoked_at IS NULL ORDER BY l.created_at DESC LIMIT 1) AS link_created_at FROM employees e JOIN employee_branches eb ON eb.employee_id=e.id JOIN branches b ON b.id=eb.branch_id WHERE e.active=1 AND eb.branch_id IN ("+marks+") ORDER BY e.name").bind(...ids).all(),
-      db.prepare("SELECT v.*,e.name AS employee_name FROM availability v JOIN employees e ON e.id=v.employee_id JOIN employee_branches eb ON eb.employee_id=e.id WHERE eb.branch_id IN ("+marks+") AND v.available_date BETWEEN ? AND ? GROUP BY v.id ORDER BY v.available_date").bind(...ids,from,to).all(),
-      db.prepare("SELECT c.*,e.name AS employee_name FROM confirmations c JOIN employees e ON e.id=c.employee_id JOIN employee_branches eb ON eb.employee_id=e.id WHERE eb.branch_id IN ("+marks+") AND c.week_start BETWEEN ? AND ? GROUP BY c.employee_id,c.week_start ORDER BY e.name").bind(...ids,from,to).all(),
+      db.prepare("SELECT v.*,e.name AS employee_name FROM availability v JOIN employees e ON e.id=v.employee_id JOIN employee_branches eb ON eb.employee_id=e.id WHERE eb.branch_id IN ("+allMarks+") AND v.available_date BETWEEN ? AND ? GROUP BY v.id ORDER BY v.available_date").bind(...allIds,from,to).all(),
+      db.prepare("SELECT c.*,e.name AS employee_name FROM confirmations c JOIN employees e ON e.id=c.employee_id JOIN employee_branches eb ON eb.employee_id=e.id WHERE eb.branch_id IN ("+allMarks+") AND c.week_start BETWEEN ? AND ? GROUP BY c.employee_id,c.week_start ORDER BY e.name").bind(...allIds,from,to).all(),
       db.prepare("SELECT * FROM day_notes WHERE branch_id IN ("+marks+") AND note_date BETWEEN ? AND ? ORDER BY note_date").bind(...ids,from,to).all(),
       db.prepare("SELECT * FROM schedule_defaults WHERE branch_id IN ("+marks+") ORDER BY weekday,slot").bind(...ids).all(),
       db.prepare("SELECT a.*,COALESCE(u.name,e.name,'משתמש') AS actor_name FROM audit_log a LEFT JOIN users u ON a.actor_type='user' AND u.id=a.actor_id LEFT JOIN employees e ON a.actor_type='employee' AND e.id=a.actor_id WHERE a.branch_id IN ("+marks+") ORDER BY a.created_at DESC LIMIT 30").bind(...ids).all(),
