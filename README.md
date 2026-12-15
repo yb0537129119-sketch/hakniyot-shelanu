@@ -57,7 +57,7 @@ Cloudflare Pages project: hakniyot-shelanu (כתובת קיימת: https://hakni
 נוסף workflow בשם **Daily D1 backup**. הוא מתוזמן מדי יום בשעה 02:00 UTC (04:00 בישראל בחורף; 05:00 בשעון קיץ), וניתן להפעיל אותו גם ידנית דרך GitHub Actions.
 
 כדי להפעיל:
-1. צור ב-Cloudflare API Token עם הרשאת Account → D1 → Edit בלבד, ככל האפשר.
+1. צור ב-Cloudflare API Token עם הרשאת Account → D1 → Write בלבד, ככל האפשר.
 2. ב-GitHub פתח Settings → Secrets and variables → Actions והוסף:
    - `CLOUDFLARE_API_TOKEN`
    - `CLOUDFLARE_ACCOUNT_ID`
@@ -65,7 +65,7 @@ Cloudflare Pages project: hakniyot-shelanu (כתובת קיימת: https://hakni
 3. הפעל ידנית את **Daily D1 backup** פעם אחת ובדוק שהריצה הסתיימה בהצלחה.
 4. קובץ SQL נשמר כ-GitHub Actions artifact למשך 30 יום. הורד ושמור עותק נוסף במקום גיבוי ארגוני נפרד.
 
-הערה תפעולית: Cloudflare מציינת שתהליך D1 export עשוי לחסום שאילתות למסד בזמן הייצוא. לכן הוא מתוזמן לשעת לילה; יש לוודא ששעת הגיבוי מתאימה לפעילות הסניפים. אם הסודות אינם מוגדרים, משימת הגיבוי מדולגת ולא נוצר גיבוי.
+הערה תפעולית: Cloudflare מציינת שתהליך D1 export עשוי לחסום שאילתות למסד בזמן הייצוא. לכן הוא מתוזמן לשעת לילה; יש לוודא ששעת הגיבוי מתאימה לפעילות הסניפים. אם הסודות אינם מוגדרים, ריצת הגיבוי תיכשל עם הודעה שמסבירה אילו Secrets חסרים; לא ייווצר קובץ גיבוי.
 
 ## בדיקות אוטומטיות
 
