@@ -18,6 +18,19 @@ async function needBranch(user,branchId) {
   const b=await user.db.prepare("SELECT id FROM branches WHERE id=? AND active=1").bind(branchId).first();
   if(!b) throw Object.assign(new Error("הסניף אינו פעיל או לא קיים."),{status:404});
 }
+async function seedBeitarEmployees(db){
+  const migrationKey="seed_beitar_a_b_employees_v1";
+  const done=await db.prepare("SELECT value FROM app_settings WHERE key=?").bind(migrationKey).first();
+  if(done)return;
+  const names=["יהודה בן גיגי","יוסף פנחסי","אוריאל דוד פנחסי","נהוראי מלכה","דביר כהן","שמואל שמואלי","יצחק סודרי","נפתלי זריהן","יחזקאל רבני"];
+  const statements=[];
+  for(const name of names){
+    statements.push(db.prepare("INSERT INTO employees(id,name,phone,active) SELECT ?,?, '',1 WHERE NOT EXISTS(SELECT 1 FROM employees WHERE name=? COLLATE NOCASE)").bind(randomId(),name,name));
+    statements.push(db.prepare("INSERT OR IGNORE INTO employee_branches(employee_id,branch_id) SELECT e.id,b.id FROM employees e CROSS JOIN branches b WHERE e.name=? COLLATE NOCASE AND b.id IN ('beitar-a','beitar-b')").bind(name));
+  }
+  statements.push(db.prepare("INSERT OR IGNORE INTO app_settings(key,value) VALUES(?,?)").bind(migrationKey,new Date().toISOString()));
+  await db.batch(statements);
+}
 async function employeeAction(db,d,request) {
   const worker=await employeeFromToken(db,d.token);
   if(!worker) return fail("הקישור אינו תקף או שבוטל. בקש מהמנהל קישור חדש.",401);
@@ -89,6 +102,7 @@ export async function onRequestPost({request,env}) {
   const action=String(d.action||"");
 
   if(action==="load") {
+    if(d.seedBeitarEmployees===true&&isOwner(user))await seedBeitarEmployees(db);
     const from=d.from||"2000-01-01",to=d.to||"2100-01-01";
     if(!checkDateRange(from,to)) return fail("טווח תאריכים לא תקין או גדול מ-90 יום.");
     const visibleBranches=await db.prepare("SELECT id,name FROM branches WHERE active=1 ORDER BY name").all();
@@ -330,6 +344,7 @@ export async function onRequestPost({request,env}) {
   }
 
   if(action==="deactivateEmployee") {
+    if(!isOwner(user))return fail("רק בעל הרשת יכול למחוק עובד.",403);
     const employeeId=String(d.employeeId||""),rows=await db.prepare("SELECT branch_id FROM employee_branches WHERE employee_id=?").bind(employeeId).all();
     if(!(rows.results||[]).some(x=>canAccessBranch(user,x.branch_id)))return fail("אין הרשאה לעובד זה.",403);
     const before=await db.prepare("SELECT * FROM employees WHERE id=?").bind(employeeId).first();
