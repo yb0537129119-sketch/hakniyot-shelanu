@@ -181,7 +181,8 @@ function computeWarnings(){
   const allDays=state.assignments.filter(a=>a.slot!=="off");
   const byPerson={};
   allDays.forEach(a=>{if(!byPerson[a.employee_id])byPerson[a.employee_id]=[];byPerson[a.employee_id].push(a)});
-  const stamp=(date,time)=>Math.floor(Date.parse(date+"T00:00:00")/60000)+minutes(time);
+  const toMinutes=time=>{const parts=String(time||"00:00").split(":").map(Number);return (parts[0]||0)*60+(parts[1]||0)};
+  const stamp=(date,time)=>Math.floor(Date.parse(date+"T00:00:00")/60000)+toMinutes(time);
   Object.values(byPerson).forEach(rows=>{
     rows.sort((a,b)=>a.shift_date.localeCompare(b.shift_date)||a.start_time.localeCompare(b.start_time));
     for(let i=0;i<rows.length-1;i++){
