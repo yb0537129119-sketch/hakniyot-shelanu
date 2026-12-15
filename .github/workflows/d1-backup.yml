@@ -1,6 +1,9 @@
 name: Daily D1 backup
 
 on:
+  push:
+    paths:
+      - ".github/workflows/d1-backup.yml"
   workflow_dispatch:
   schedule:
     - cron: "0 2 * * *"
