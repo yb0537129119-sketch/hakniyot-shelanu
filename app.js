@@ -464,11 +464,7 @@ function attachEvents(){
       alert("לא ניתן להכין את הסידור להדפסה: "+(error?.message||"שגיאה לא ידועה"));
     }
   };
-  window.onafterprint=()=>{
-    document.body.classList.remove("print-mode");
-    $("printBoard").hidden=true;
-    $("printBoard").style.display="";
-  };
+  window.onafterprint=()=>{document.body.classList.remove("print-mode")};
   $("whatsappTextBtn").onclick=async()=>{try{await navigator.clipboard.writeText(makeWeekText());alert("סידור השבוע הועתק. אפשר להדביק בקבוצת הוואטסאפ.")}catch{alert("לא ניתן להעתיק אוטומטית במכשיר הזה.")}};
 }
 function updateAssignmentDefaults(){
@@ -579,6 +575,11 @@ function closeHoursPrintPreview(){
   if(board){board.hidden=true;board.innerHTML="";}
 }
 
+function closeSchedulePrintPreview(){
+  document.body.classList.remove("schedule-print-preview","print-mode");
+  const board=$("printBoard");
+  if(board){board.hidden=true;board.style.display="";}
+}
 function preparePrintBoard(){
   const branches=state.branch?state.branches.filter(b=>b.id===state.branch):state.branches;
   const days=Array.from({length:7},(_,i)=>addDays(state.weekStart,i));
