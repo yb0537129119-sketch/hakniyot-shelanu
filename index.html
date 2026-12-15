@@ -42,7 +42,7 @@
           <label>קוד הקמה סודי<input id="setupSecret" type="password" autocomplete="off" required></label>
           <label>שם בעל הרשת<input id="ownerName" required maxlength="80" placeholder="שם מלא"></label>
           <label>אימייל<input id="ownerEmail" type="email" required autocomplete="email" placeholder="name@example.com"></label>
-          <label>סיסמה (לפחות 12 תווים)<input id="ownerPassword" type="password" required minlength="12" autocomplete="new-password"></label>
+          <label>סיסמה (5 ספרות)<input id="ownerPassword" type="password" required minlength="5" maxlength="5" pattern="[0-9]{5}" inputmode="numeric" autocomplete="new-password"></label>
           <button class="btn btn-primary full" type="submit">יצירת חשבון בעלים</button>
           <p id="setupError" class="form-error" role="alert"></p>
         </form>
@@ -54,11 +54,11 @@
       <div class="auth-card">
         <div class="auth-emblem">ב</div><p class="kicker">אבטחת חשבון</p>
         <h1>החלפת סיסמת התחלה</h1>
-        <p class="muted">לפני שממשיכים, יש לבחור סיסמה אישית חדשה באורך 12 תווים לפחות.</p>
+        <p class="muted">יש לבחור סיסמה חדשה בת 5 ספרות.</p>
         <form id="changePasswordForm" class="form-stack">
           <label>סיסמת התחלה<input id="currentPassword" type="password" required autocomplete="current-password"></label>
-          <label>סיסמה חדשה<input id="newPassword" type="password" required minlength="12" autocomplete="new-password"></label>
-          <label>אימות סיסמה חדשה<input id="confirmPassword" type="password" required minlength="12" autocomplete="new-password"></label>
+          <label>סיסמה חדשה (5 ספרות)<input id="newPassword" type="password" required minlength="5" maxlength="5" pattern="[0-9]{5}" inputmode="numeric" autocomplete="new-password"></label>
+          <label>אימות סיסמה חדשה<input id="confirmPassword" type="password" required minlength="5" maxlength="5" pattern="[0-9]{5}" inputmode="numeric" autocomplete="new-password"></label>
           <button class="btn btn-primary full" type="submit">שמירת סיסמה חדשה</button>
           <p id="passwordError" class="form-error" role="alert"></p>
         </form>
