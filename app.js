@@ -368,13 +368,24 @@ function attachEvents(){
   $("weeklyHoursPdfBtn").onclick=()=>exportHoursPdf("week");
   $("monthlyHoursPdfBtn").onclick=()=>exportHoursPdf("month");
   $("printBtn").onclick=()=>{
-    preparePrintBoard();
-    document.body.classList.add("print-mode");
-    setTimeout(()=>window.print(),150);
+    try{
+      preparePrintBoard();
+      const board=$("printBoard");
+      board.hidden=false;
+      board.style.display="block";
+      document.body.classList.add("print-mode");
+      // Call synchronously inside the tap handler; iOS Safari can block delayed print calls.
+      window.print();
+    }catch(error){
+      document.body.classList.remove("print-mode");
+      $("printBoard").hidden=true;
+      alert("לא ניתן לפתוח את הדפסת הסידור: "+(error?.message||"שגיאה לא ידועה"));
+    }
   };
   window.onafterprint=()=>{
     document.body.classList.remove("print-mode");
     $("printBoard").hidden=true;
+    $("printBoard").style.display="";
   };
   $("whatsappTextBtn").onclick=async()=>{try{await navigator.clipboard.writeText(makeWeekText());alert("סידור השבוע הועתק. אפשר להדביק בקבוצת הוואטסאפ.")}catch{alert("לא ניתן להעתיק אוטומטית במכשיר הזה.")}};
 }
