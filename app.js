@@ -484,7 +484,7 @@ function attachEvents(){
       board.hidden=false;
       board.style.display="block";
       document.body.classList.add("schedule-print-preview");
-      const printAction=$("schedulePreviewPrint");
+      const printAction=document.getElementById("schedulePreviewPrint");
       printAction.type="button";
       printAction.disabled=false;
       printAction.textContent="📄 יצירת קובץ PDF";
@@ -513,7 +513,7 @@ function attachEvents(){
           }
         }finally{printAction.disabled=false}
       });
-      $("schedulePreviewBack").onclick=closeSchedulePrintPreview;
+      document.getElementById("schedulePreviewBack").onclick=closeSchedulePrintPreview;
       window.scrollTo({top:0,behavior:"smooth"});
     }catch(error){
       document.body.classList.remove("print-mode","schedule-print-preview");
@@ -618,8 +618,8 @@ async function exportHoursPdf(period){
     board.hidden=false;
     document.body.classList.remove("print-mode");
     document.body.classList.add("hours-print-mode");
-    $("hoursPreviewPrint").onclick=()=>{try{window.print()}catch(e){alert("לא ניתן לפתוח הדפסה במכשיר הזה: "+e.message)}};
-    $("hoursPreviewBack").onclick=closeHoursPrintPreview;
+    document.getElementById("hoursPreviewPrint").onclick=()=>{try{window.print()}catch(e){alert("לא ניתן לפתוח הדפסה במכשיר הזה: "+e.message)}};
+    document.getElementById("hoursPreviewBack").onclick=closeHoursPrintPreview;
     window.scrollTo({top:0,behavior:"smooth"});
   }catch(e){
     alert("לא ניתן להכין את הדוח: "+(e?.message||"שגיאה לא ידועה"));
