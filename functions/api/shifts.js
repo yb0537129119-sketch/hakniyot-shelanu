@@ -8,6 +8,24 @@ async function employeeFromToken(db,token) {
   const hash=await sha256(String(token));
   return db.prepare("SELECT e.id,e.name,e.phone,l.id AS link_id FROM employee_links l JOIN employees e ON e.id=l.employee_id WHERE l.token_hash=? AND l.revoked_at IS NULL AND e.active=1").bind(hash).first();
 }
+function addDaysForApi(value,days){
+  const date=new Date(value+"T12:00:00Z");
+  date.setUTCDate(date.getUTCDate()+days);
+  return date.toISOString().slice(0,10);
+}
+async function hasOverlappingAssignment(db,employeeId,date,start,end,excludeId=""){
+  const rows=await db.prepare("SELECT id,shift_date,start_time,end_time FROM assignments WHERE employee_id=? AND slot<>'off' AND shift_date BETWEEN date(?,'-1 day') AND date(?,'+1 day') AND id<>?").bind(employeeId,date,date,excludeId||"").all();
+  const toMinute=t=>{const p=String(t||"00:00").split(":").map(Number);return p[0]*60+p[1]};
+  const startAt=Date.parse(date+"T00:00:00Z")/60000+toMinute(start);
+  const endAt=Date.parse(date+"T00:00:00Z")/60000+toMinute(end);
+  for(const row of rows.results||[]){
+    const base=Date.parse(row.shift_date+"T00:00:00Z")/60000;
+    let oldStart=base+toMinute(row.start_time),oldEnd=base+toMinute(row.end_time);
+    if(oldEnd<=oldStart)oldEnd+=1440;
+    if(startAt<oldEnd&&endAt>oldStart)return true;
+  }
+  return false;
+}
 function checkDateRange(from,to) {
   if(!validDate(from)||!validDate(to)||from>to) return false;
   const span=(Date.parse(to+"T12:00:00Z")-Date.parse(from+"T12:00:00Z"))/86400000;
@@ -249,6 +267,7 @@ export async function onRequestPost({request,env}) {
       if(!validTime(startTime)||!validTime(endTime)||minutes(endTime)<=minutes(startTime))return fail("שעות המשמרת אינן תקינות.");
       const def=await db.prepare("SELECT 1 AS ok FROM schedule_defaults WHERE branch_id=? AND weekday=? AND slot=?").bind(branchId,new Date(date+"T12:00:00").getDay(),slot).first();
       if(!def)return fail("אין משמרת מסוג זה ביום שנבחר. שבת סגורה, ובשישי יש רק בוקר.");
+      if(await hasOverlappingAssignment(db,employeeId,date,startTime,endTime))return fail("העובד כבר משובץ למשמרת חופפת, גם אם היא בסניף אחר.",409);
     }
     const id=randomId(),notes=String(d.notes||"").trim().slice(0,500);
     if(slot==="off") {
@@ -300,6 +319,7 @@ export async function onRequestPost({request,env}) {
       if(off)return fail("העובד מסומן בחופש ביום הזה. הסר את החופש לפני שיבוץ.",409);
       const def=await db.prepare("SELECT 1 AS ok FROM schedule_defaults WHERE branch_id=? AND weekday=? AND slot=?").bind(branchId,new Date(date+"T12:00:00").getDay(),slot).first();
       if(!def)return fail("אין משמרת מסוג זה ביום שנבחר.");
+      if(await hasOverlappingAssignment(db,employeeId,date,start,end,id))return fail("העובד כבר משובץ למשמרת חופפת, גם אם היא בסניף אחר.",409);
       result=await updateStatement.run();
     }
     if(!result?.meta?.changes)return fail("המשמרת השתנתה במקביל. רענן ונסה שוב.",409);
