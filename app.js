@@ -369,11 +369,11 @@ function attachEvents(){
   $("printBtn").onclick=()=>{
     preparePrintBoard();
     const win=window.open("","_blank");
-    if(!win){window.print();return}
+    if(!win){alert("הדפדפן חסם חלון הדפסה. אפשר לאפשר חלונות קופצים ולנסות שוב.");return}
     const content=$("printBoard").innerHTML;
     win.document.open();
-    win.document.write('<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>סידור שבועי · קליית בראשית</title><style>@page{size:A4 portrait;margin:10mm}*{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#30271d;margin:0;font-size:11px;line-height:1.4}.print-header{text-align:center;border-bottom:2px solid #b9914a;padding:0 0 9px;margin-bottom:10px}.print-header p{font-size:9px;letter-spacing:2px;color:#805f28;margin:0 0 4px}.print-header h1{font-size:22px;margin:0 0 4px}.print-header span{font-size:10px;color:#716555}.print-branches{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:start}.print-branch{border:1px solid #cfc3ae;border-radius:8px;padding:7px;break-inside:avoid}.print-branch h2{font-size:14px;margin:0 0 6px;background:#f3ead8;padding:6px;border-radius:5px}.print-day{padding:5px 2px;border-bottom:1px solid #e6ddce;font-size:8px;line-height:1.35}.print-day:last-child{border-bottom:0}.print-day>strong{display:block;font-size:8.5px;margin-bottom:2px}.print-day ul{margin:2px 0 0;padding:0 12px 0 0}.print-day li{margin:1px 0}.print-empty{color:#8a8173;font-size:7.5px}.print-note{margin:3px 0 0;padding:3px;background:#f8f0e2;font-size:7.5px}.print-footer{text-align:center;color:#8c8171;font-size:8px;margin-top:8px}.actions{display:flex;gap:8px;justify-content:center;margin:0 0 14px}.actions button{border:0;border-radius:9px;padding:10px 16px;background:#a98224;color:#fff;font-weight:bold}@media print{.actions{display:none}body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style></head><body><div class="actions"><button onclick="window.print()">הדפסה / שמירה כ-PDF</button></div>'+content+'</body></html>');
-    win.document.close();win.focus();setTimeout(()=>win.print(),600);
+    win.document.write('<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>סידור שבועי · קליית בראשית</title><style>@page{size:A4 landscape;margin:8mm}*{box-sizing:border-box}html,body{margin:0;padding:0;background:#fff;color:#30271d;font-family:Arial,"Helvetica Neue",sans-serif;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;color-adjust:exact!important}body{font-size:9px;line-height:1.35}.print-header{text-align:center;border-bottom:3px solid #b58a24;padding:0 0 8px;margin:0 0 10px}.print-brand{font-family:Arial,sans-serif;font-weight:900;font-size:22px;letter-spacing:2px;color:#30271d}.print-kicker{font-size:9px;font-weight:800;letter-spacing:2px;color:#a47a25;margin-top:2px}.print-header h1{font-size:18px;margin:3px 0;color:#30271d}.print-header p{font-size:10px;color:#716555;margin:2px 0}.print-branches{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;align-items:start}.print-branch{border:1px solid #d9cba9;border-radius:8px;overflow:hidden;break-inside:avoid;page-break-inside:avoid;background:#fffdf8}.print-branch-head{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:7px 9px;background:#ead69a!important;border-bottom:1px solid #d0b66c}.print-branch-head h2{font-size:13px;margin:0;color:#463719}.print-branch-head span{font-size:8px;font-weight:800;color:#6e5521}.print-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:7px}.print-table th,.print-table td{border:1px solid #e2d4b5;text-align:center;vertical-align:middle;padding:3px 2px;overflow-wrap:anywhere}.print-table thead th{background:#f6efdf!important;color:#705b30;font-size:7px;height:32px}.print-table thead th strong,.print-table thead th small{display:block}.print-table thead th small{font-size:6px;font-weight:500;margin-top:2px}.print-table .print-employee-col{width:15%}.print-table .print-hours-col{width:7%}.print-table .print-employee{background:#fbf5e8!important;text-align:right;font-size:7.5px;font-weight:800;padding:4px 5px}.print-day-cell{min-height:34px;background:#fffefa!important}.print-shift{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border-radius:5px;padding:4px 1px;margin:1px auto;min-height:28px;max-width:100%;font-size:6.5px;line-height:1.2;break-inside:avoid}.print-shift strong{font-size:7.5px;font-weight:900}.print-shift span{font-size:6.5px;white-space:nowrap}.print-shift small{font-size:6px}.print-shift-branch{font-size:5.5px;color:#806a3e}.print-morning{background:#f9e8ac!important;color:#654a0e;border:1px solid #efd98c}.print-evening{background:#dce7f6!important;color:#294b76;border:1px solid #c2d4ec}.print-late{background:#e9e1d7!important;color:#55463a;border:1px solid #d8cbbc}.print-off{background:repeating-linear-gradient(135deg,#f1ead7,#f1ead7 6px,#faf5e8 6px,#faf5e8 12px)!important;color:#8a7c5a;border:1px dashed #d2bf91}.print-empty{color:#c2b69d;font-size:9px}.print-hours{font-weight:900;color:#85631d;background:#faf3e3!important;font-size:8px}.print-table tfoot th,.print-table tfoot td{background:#f1e7ce!important;font-weight:900;color:#6e5521;font-size:6.5px}.print-notes{padding:5px 8px;background:#fbf6eb!important;border-top:1px solid #e7dcc7;font-size:7px}.print-notes p{margin:2px 0}.print-legend{display:flex;justify-content:center;gap:18px;margin:9px 0 4px;font-size:8px;color:#665638}.print-legend span{display:flex;align-items:center;gap:4px}.print-legend i{display:inline-block;width:10px;height:10px;border-radius:3px}.legend-morning{background:#f9e8ac}.legend-evening{background:#dce7f6}.legend-late{background:#e9e1d7}.legend-off{background:#f1ead7;border:1px dashed #d2bf91}.print-footer{text-align:center;color:#8c8171;font-size:7px;border-top:1px solid #e2d4b5;padding-top:5px;margin-top:6px}@media print{.print-branches{gap:7px}body{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;color-adjust:exact!important}}@media screen{body{background:#eee8db;padding:18px}.print-branches{max-width:1200px;margin:auto}.print-header,.print-legend,.print-footer{max-width:1200px;margin-left:auto;margin-right:auto}}</style></head><body>'+content+'</body></html>');
+    win.document.close();win.focus();setTimeout(()=>win.print(),500);
   };
   window.onafterprint=()=>{$("printBoard").hidden=true};
   $("whatsappTextBtn").onclick=async()=>{try{await navigator.clipboard.writeText(makeWeekText());alert("סידור השבוע הועתק. אפשר להדביק בקבוצת הוואטסאפ.")}catch{alert("לא ניתן להעתיק אוטומטית במכשיר הזה.")}};
@@ -455,22 +455,47 @@ async function exportHoursPdf(period){
 function preparePrintBoard(){
   const branches=state.branch?state.branches.filter(b=>b.id===state.branch):state.branches;
   const days=Array.from({length:7},(_,i)=>addDays(state.weekStart,i));
-  let html='<header class="print-header"><p>קליית בראשית</p><h1>סידור עבודה שבועי</h1><span>שבוע החל מ-'+esc(niceDate(state.weekStart,{day:"numeric",month:"long",year:"numeric"}))+'</span></header>';
+  const startLabel=niceDate(state.weekStart,{day:"numeric",month:"long",year:"numeric"});
+  const endLabel=niceDate(days[6],{day:"numeric",month:"long",year:"numeric"});
+  let html='<header class="print-header"><div class="print-brand">בראשית</div><div class="print-kicker">סידור עבודה שבועי</div><h1>לוח משמרות</h1><p>שבוע '+esc(startLabel)+' – '+esc(endLabel)+'</p></header>';
   html+='<div class="print-branches">';
-  branches.forEach(branch=>{
-    html+='<section class="print-branch"><h2>'+esc(branch.name)+'</h2>';
-    days.forEach(date=>{
-      const rows=state.assignments.filter(a=>a.branch_id===branch.id&&a.shift_date===date);
-      html+='<div class="print-day"><strong>'+esc(DAY_LABEL[parseDate(date).getDay()])+' · '+esc(niceDate(date,{day:"numeric",month:"numeric"}))+'</strong>';
-      if(rows.length)html+='<ul>'+rows.map(a=>'<li><b>'+esc(a.employee_name)+'</b> · '+esc(SLOT_LABEL[a.slot]||a.slot)+' · '+(a.slot==="off"?"חופש":'<bdi dir="ltr">'+esc(a.start_time)+' - '+esc(a.end_time)+'</bdi>')+(a.notes?' · '+esc(a.notes):"")+'</li>').join("")+'</ul>';
-      else html+='<span class="print-empty">אין שיבוצים</span>';
-      const note=state.dayNotes.find(n=>n.branch_id===branch.id&&n.note_date===date);
-      if(note)html+='<p class="print-note">'+esc(note.text)+'</p>';
-      html+='</div>';
+  branches.forEach((branch,branchIndex)=>{
+    const employees=state.employees.filter(e=>e.active!==false&&(e.branches||[]).some(b=>b.id===branch.id));
+    const branchAssignments=state.assignments.filter(a=>a.branch_id===branch.id&&days.includes(a.shift_date));
+    const total=branchAssignments.filter(a=>a.slot!=="off").reduce((sum,a)=>sum+hoursBetween(a.start_time,a.end_time),0);
+    html+='<section class="print-branch"><div class="print-branch-head"><h2>'+esc(branch.name)+'</h2><span>'+branchAssignments.length+' משמרות · '+total.toFixed(1)+' שעות</span></div>';
+    html+='<table class="print-table"><thead><tr><th class="print-employee-col">עובד</th>';
+    days.forEach(date=>html+='<th><strong>'+esc(DAY_LABEL[parseDate(date).getDay()].replace("יום ",""))+'</strong><small>'+esc(niceDate(date,{day:"numeric",month:"numeric"}))+'</small></th>');
+    html+='<th class="print-hours-col">סה״כ<br>שעות</th></tr></thead><tbody>';
+    employees.forEach(employee=>{
+      const rows=branchAssignments.filter(a=>a.employee_id===employee.id);
+      const hours=rows.filter(a=>a.slot!=="off").reduce((sum,a)=>sum+hoursBetween(a.start_time,a.end_time),0);
+      html+='<tr><th class="print-employee">'+esc(employee.name)+'</th>';
+      days.forEach(date=>{
+        const dayRows=rows.filter(a=>a.shift_date===date);
+        html+='<td class="print-day-cell">';
+        if(dayRows.length){
+          dayRows.forEach(a=>{
+            const slot=a.slot==="morning"?"morning":a.slot==="evening"?"evening":a.slot==="off"?"off":"late";
+            const label=SLOT_LABEL[a.slot]||a.slot;
+            html+='<div class="print-shift print-'+slot+'">'+(state.branch===""?'<b class="print-shift-branch">'+esc(branch.name)+'</b>':"")+'<strong>'+esc(a.slot==="off"?"חופש":label)+'</strong>'+(a.slot==="off"?"":'<span dir="ltr">'+esc(a.start_time)+'–'+esc(a.end_time)+'</span>')+(a.notes?'<small>'+esc(a.notes)+'</small>':"")+'</div>';
+          });
+        }else html+='<span class="print-empty">—</span>';
+        html+='</td>';
+      });
+      html+='<td class="print-hours">'+hours.toFixed(1)+'</td></tr>';
     });
+    html+='</tbody><tfoot><tr><th>סה״כ עובדים: '+employees.length+'</th>';
+    days.forEach(date=>{
+      const dayTotal=branchAssignments.filter(a=>a.shift_date===date&&a.slot!=="off").reduce((sum,a)=>sum+hoursBetween(a.start_time,a.end_time),0);
+      html+='<td>'+dayTotal.toFixed(1)+' ש׳</td>';
+    });
+    html+='<th>'+total.toFixed(1)+'</th></tr></tfoot></table>';
+    const notes=state.dayNotes.filter(n=>n.branch_id===branch.id&&days.includes(n.note_date));
+    if(notes.length)html+='<div class="print-notes"><strong>הערות לשבוע:</strong>'+notes.map(n=>'<p>'+esc(niceDate(n.note_date,{weekday:"short",day:"numeric",month:"numeric"}))+' · '+esc(n.text)+'</p>').join("")+'</div>';
     html+='</section>';
   });
-  html+='</div><footer class="print-footer">הופק ממערכת המשמרות של בראשית</footer>';
+  html+='</div><div class="print-legend"><span><i class="legend-morning"></i> בוקר</span><span><i class="legend-evening"></i> ערב</span><span><i class="legend-late"></i> משמרת מאוחרת</span><span><i class="legend-off"></i> חופש</span></div><footer class="print-footer">קליית בראשית · הופק ממערכת ניהול המשמרות · '+esc(new Date().toLocaleDateString("he-IL"))+'</footer>';
   $("printBoard").innerHTML=html;$("printBoard").hidden=false;
 }
 async function afterLogin(){
