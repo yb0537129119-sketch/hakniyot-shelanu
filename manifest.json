@@ -9,9 +9,15 @@
   "dir": "rtl",
   "icons": [
     {
-      "src": "/icon.svg?v=bereshit-red-20261215",
-      "sizes": "any",
-      "type": "image/svg+xml",
+      "src": "/apple-touch-icon.png?v=bereshit-png-20261215",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/apple-touch-icon.png?v=bereshit-png-20261215",
+      "sizes": "512x512",
+      "type": "image/png",
       "purpose": "any"
     }
   ]
