@@ -62,7 +62,7 @@ async function employeeAction(db,d,request) {
       db.prepare("SELECT available_date,reason FROM availability WHERE employee_id=? AND available_date BETWEEN ? AND ? ORDER BY available_date").bind(worker.id,from,to).all(),
       db.prepare("SELECT status,note,updated_at FROM confirmations WHERE employee_id=? AND week_start=?").bind(worker.id,d.weekStart||from).first(),
       db.prepare("SELECT b.id,b.name FROM employee_branches eb JOIN branches b ON b.id=eb.branch_id WHERE eb.employee_id=? AND b.active=1 ORDER BY b.name").bind(worker.id).all(),
-      db.prepare("SELECT assignment_id,clock_in,clock_out,status FROM attendance_records WHERE employee_id=? AND clock_in>=? AND clock_in<?").bind(worker.id,from+" 00:00:00",addDaysForApi(to,1)+" 00:00:00").all(),
+      db.prepare("SELECT assignment_id,clock_in,clock_out,status FROM attendance_records WHERE employee_id=? AND clock_in>=? AND clock_in<?").bind(worker.id,addDaysForApi(from,-1)+" 00:00:00",addDaysForApi(to,2)+" 00:00:00").all(),
       db.prepare("SELECT id,branch_id,start_date,end_date,reason,status,manager_note,created_at FROM leave_requests WHERE employee_id=? ORDER BY created_at DESC LIMIT 20").bind(worker.id).all()
     ]);
     return json({employee:{name:worker.name},branches:branches.results||[],shifts:shifts.results||[],availability:availability.results||[],attendance:attendance.results||[],leaveRequests:leaveRequests.results||[],confirmation:confirmation||null});
@@ -273,6 +273,12 @@ export async function onRequestPost({request,env}) {
     const id=randomId(),notes=String(d.notes||"").trim().slice(0,500);
     if(slot==="off") {
       const other=await db.prepare("SELECT * FROM assignments WHERE employee_id=? AND shift_date=?").bind(employeeId,date).all();
+      const idsToCheck=(other.results||[]).map(x=>x.id);
+      if(idsToCheck.length){
+        const placeholders=idsToCheck.map(()=>"?").join(",");
+        const logged=await db.prepare("SELECT id FROM attendance_records WHERE assignment_id IN ("+placeholders+") LIMIT 1").bind(...idsToCheck).first();
+        if(logged)return fail("לא ניתן לסמן חופש: כבר קיים דיווח נוכחות לאחת המשמרות באותו יום.",409);
+      }
       const statements=[
         db.prepare("DELETE FROM assignments WHERE employee_id=? AND shift_date=?").bind(employeeId,date),
         db.prepare("INSERT INTO assignments(id,employee_id,branch_id,shift_date,slot,start_time,end_time,notes,created_by) VALUES(?,?,?,?,?,?,?,?,?)").bind(id,employeeId,branchId,date,slot,startTime,endTime,notes,user.id)
@@ -297,6 +303,8 @@ export async function onRequestPost({request,env}) {
     const id=String(d.id||""),expected=Number(d.version||0);
     const before=await db.prepare("SELECT * FROM assignments WHERE id=?").bind(id).first();
     if(!before||!canAccessBranch(user,before.branch_id))return fail("המשמרת לא קיימת או שאין הרשאה.",403);
+    const logged=await db.prepare("SELECT id FROM attendance_records WHERE assignment_id=?").bind(id).first();
+    if(logged)return fail("לא ניתן לשנות משמרת שכבר נרשם עבורה דיווח נוכחות. יש לטפל בדיווח מול מנהל.",409);
     if(expected!==before.version)return fail("מישהו עדכן את המשמרת מאז שפתחת אותה. הנתונים נטענו מחדש כדי למנוע דריסה.",409);
     const slot=String(d.slot||before.slot),start=slot==="off"?"00:00":String(d.startTime||""),end=slot==="off"?"00:00":String(d.endTime||"");
     if(!["morning","evening","late","off"].includes(slot))return fail("סוג משמרת לא תקין.");
@@ -332,6 +340,8 @@ export async function onRequestPost({request,env}) {
   if(action==="deleteAssignment") {
     const before=await db.prepare("SELECT * FROM assignments WHERE id=?").bind(String(d.id||"")).first();
     if(!before||!canAccessBranch(user,before.branch_id))return fail("המשמרת לא קיימת או שאין הרשאה.",403);
+    const logged=await db.prepare("SELECT id FROM attendance_records WHERE assignment_id=?").bind(before.id).first();
+    if(logged)return fail("לא ניתן למחוק משמרת שכבר קיים עבורה דיווח נוכחות.",409);
     if(Number(d.version)!==before.version)return fail("המשמרת השתנתה מאז שפתחת אותה. רענן לפני מחיקה.",409);
     const result=await db.prepare("DELETE FROM assignments WHERE id=? AND version=?").bind(before.id,before.version).run();
     if(!result.meta?.changes)return fail("המשמרת השתנתה במקביל. לא בוצעה מחיקה.",409);
