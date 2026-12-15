@@ -113,7 +113,7 @@ export async function onRequestPost({request,env}) {
     const ids=selected.map(b=>b.id);
     if(!ids.length) return json({branches:[],assignments:[],employees:[],availability:[],confirmations:[],dayNotes:[],defaults:[],audit:[]});
     const marks=ids.map(()=>"?").join(",");
-    const [assignments,employees,availability,confirmations,dayNotes,defaults,auditRows,links]=await Promise.all([
+    const [assignments,employees,availability,confirmations,dayNotes,defaults,auditRows]=await Promise.all([
       db.prepare("SELECT a.*,e.name AS employee_name,b.name AS branch_name FROM assignments a JOIN employees e ON e.id=a.employee_id JOIN branches b ON b.id=a.branch_id WHERE a.branch_id IN ("+marks+") AND a.shift_date BETWEEN ? AND ? ORDER BY a.shift_date,a.start_time").bind(...ids,from,to).all(),
       db.prepare("SELECT e.id,e.name,e.phone,e.active,eb.branch_id,b.name AS branch_name, (SELECT l.created_at FROM employee_links l WHERE l.employee_id=e.id AND l.revoked_at IS NULL ORDER BY l.created_at DESC LIMIT 1) AS link_created_at FROM employees e JOIN employee_branches eb ON eb.employee_id=e.id JOIN branches b ON b.id=eb.branch_id WHERE e.active=1 AND eb.branch_id IN ("+marks+") ORDER BY e.name").bind(...ids).all(),
       db.prepare("SELECT v.*,e.name AS employee_name FROM availability v JOIN employees e ON e.id=v.employee_id JOIN employee_branches eb ON eb.employee_id=e.id WHERE eb.branch_id IN ("+marks+") AND v.available_date BETWEEN ? AND ? GROUP BY v.id ORDER BY v.available_date").bind(...ids,from,to).all(),
