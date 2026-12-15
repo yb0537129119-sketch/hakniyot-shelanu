@@ -487,24 +487,31 @@ function attachEvents(){
       const printAction=$("schedulePreviewPrint");
       printAction.type="button";
       printAction.disabled=false;
-      printAction.addEventListener("click",(event)=>{
-        event.preventDefault();
-        event.stopPropagation();
+      printAction.textContent="📄 יצירת קובץ PDF";
+      printAction.addEventListener("click",async(event)=>{
+        event.preventDefault();event.stopPropagation();
+        printAction.disabled=true;printAction.textContent="מכין PDF...";
         try{
-          if(typeof window.print!=="function")throw new Error("הדפסה אינה נתמכת בדפדפן הזה");
-          printAction.disabled=true;
-          printAction.textContent="פותח אפשרויות הדפסה...";
-          document.body.classList.add("print-mode");
-          window.focus();
-          // Must run directly inside the user's tap; iOS blocks delayed print calls.
-          window.print();
-          window.setTimeout(()=>{printAction.disabled=false;printAction.textContent="🖨️ הדפסה / שמירה כ־PDF"},1200);
+          const file=await createSchedulePdf();
+          printAction.textContent="פותח אפשרות שמירה...";
+          if(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){
+            await navigator.share({files:[file],title:"סידור משמרות שבועי"});
+          }else{
+            const url=URL.createObjectURL(file);
+            const link=document.createElement("a");
+            link.href=url;link.download=file.name;link.target="_blank";
+            document.body.appendChild(link);link.click();link.remove();
+            setTimeout(()=>URL.revokeObjectURL(url),60000);
+          }
+          printAction.textContent="📄 יצירת קובץ PDF";
         }catch(error){
-          document.body.classList.remove("print-mode");
-          printAction.disabled=false;
-          printAction.textContent="🖨️ הדפסה / שמירה כ־PDF";
-          alert("לא ניתן לפתוח הדפסה במכשיר הזה: "+(error?.message||"שגיאה"));
-        }
+          if(error?.name==="AbortError"){
+            printAction.textContent="📄 יצירת קובץ PDF";
+          }else{
+            printAction.textContent="נסה ליצור PDF שוב";
+            alert("יצירת קובץ ה־PDF נכשלה: "+(error?.message||"שגיאה לא ידועה"));
+          }
+        }finally{printAction.disabled=false}
       });
       $("schedulePreviewBack").onclick=closeSchedulePrintPreview;
       window.scrollTo({top:0,behavior:"smooth"});
@@ -626,6 +633,50 @@ function closeHoursPrintPreview(){
   if(board){board.hidden=true;board.innerHTML="";}
 }
 
+async function loadPdfLibrary(){
+  const load=src=>new Promise((resolve,reject)=>{
+    const existing=[...document.scripts].find(x=>x.src===src);
+    if(existing){if(existing.dataset.loaded==="yes")return resolve();existing.addEventListener("load",resolve,{once:true});existing.addEventListener("error",()=>reject(new Error("לא ניתן לטעון רכיב PDF")),{once:true});return}
+    const script=document.createElement("script");script.src=src;script.async=true;
+    script.onload=()=>{script.dataset.loaded="yes";resolve()};
+    script.onerror=()=>reject(new Error("טעינת ספריית PDF נכשלה. בדוק חיבור לאינטרנט ונסה שוב."));
+    document.head.appendChild(script);
+  });
+  await load("https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js");
+  await load("https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js");
+  if(!window.html2canvas||!window.jspdf?.jsPDF)throw new Error("רכיבי יצירת PDF לא נטענו כראוי.");
+}
+async function createSchedulePdf(){
+  await loadPdfLibrary();
+  const board=$("printBoard");
+  const header=board.querySelector(".print-header"),branches=[...board.querySelectorAll(".print-branch")];
+  const legend=board.querySelector(".print-legend"),footer=board.querySelector(".print-footer");
+  if(!header||!branches.length)throw new Error("לא נמצאה טבלת משמרות להפקה.");
+  const {jsPDF}=window.jspdf;
+  const pdf=new jsPDF({orientation:"landscape",unit:"mm",format:"a4",compress:true});
+  for(let index=0;index<branches.length;index++){
+    const capture=document.createElement("div");
+    capture.className="pdf-capture";
+    capture.style.cssText="width:1100px;box-sizing:border-box;padding:28px;background:#fffdf8;color:#30271d;direction:rtl;position:absolute;left:-20000px;top:0;";
+    capture.appendChild(header.cloneNode(true));
+    capture.appendChild(branches[index].cloneNode(true));
+    if(legend)capture.appendChild(legend.cloneNode(true));
+    if(footer)capture.appendChild(footer.cloneNode(true));
+    board.appendChild(capture);
+    try{
+      const canvas=await window.html2canvas(capture,{scale:2,backgroundColor:"#fffdf8",useCORS:true,logging:false,windowWidth:1200});
+      const image=canvas.toDataURL("image/jpeg",0.94);
+      const pageW=297,pageH=210,margin=7;
+      const ratio=Math.min((pageW-margin*2)/canvas.width,(pageH-margin*2)/canvas.height);
+      const width=canvas.width*ratio,height=canvas.height*ratio;
+      if(index>0)pdf.addPage("a4","landscape");
+      pdf.addImage(image,"JPEG",(pageW-width)/2,(pageH-height)/2,width,height,undefined,"FAST");
+    }finally{capture.remove()}
+  }
+  const blob=pdf.output("blob");
+  const date=String(state.weekStart||localDate(new Date()));
+  return new File([blob],"sidur-mishmarot-"+date+".pdf",{type:"application/pdf"});
+}
 function closeSchedulePrintPreview(){
   document.body.classList.remove("schedule-print-preview","print-mode");
   const board=$("printBoard");
