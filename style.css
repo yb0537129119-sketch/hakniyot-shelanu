@@ -948,3 +948,28 @@ body.hours-print-mode #hoursPrintBoard {
   body.hours-print-mode .hours-report-footer { margin-top: 3mm !important; padding-top: 2mm !important; font-size: 6.5pt !important; }
   body.hours-print-mode * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
 }
+
+
+/* Long weekly rosters must paginate instead of being clipped as one giant branch card. */
+@media print {
+  body.print-mode #printBoard .print-branch {
+    overflow: visible !important;
+    break-inside: auto !important;
+    page-break-inside: auto !important;
+  }
+  body.print-mode #printBoard .print-branch:not(:first-child) {
+    break-before: page !important;
+    page-break-before: always !important;
+  }
+  body.print-mode #printBoard .print-branch:not(:last-child) {
+    break-after: auto !important;
+    page-break-after: auto !important;
+  }
+  body.print-mode #printBoard .print-table { page-break-inside: auto !important; }
+  body.print-mode #printBoard .print-table thead { display: table-header-group !important; }
+  body.print-mode #printBoard .print-table tfoot { display: table-footer-group !important; }
+  body.print-mode #printBoard .print-table tr {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+}
