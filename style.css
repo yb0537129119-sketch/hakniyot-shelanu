@@ -303,3 +303,6 @@ input[type=checkbox]{width:17px;min-height:17px;height:17px;padding:0;accent-col
  .roster-shift strong{font-size:7px}
  .roster-shift bdi{font-size:6px}
 }
+
+.brand-mark-image{display:block;width:49px;height:49px;border-radius:15px;object-fit:cover;box-shadow:0 5px 16px #0002}
+@media(max-width:700px){.brand-mark-image{width:43px;height:43px;border-radius:13px}}
