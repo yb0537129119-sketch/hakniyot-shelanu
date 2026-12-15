@@ -343,7 +343,7 @@ async function downloadMonthCsv(){
 function preparePrintBoard(){
   const branches=state.branch?state.branches.filter(b=>b.id===state.branch):state.branches;
   const days=Array.from({length:7},(_,i)=>addDays(state.weekStart,i));
-  let html='<header class="print-header"><p>קליית בראשית · COFFEE CHAMPIONS</p><h1>סידור עבודה שבועי</h1><span>שבוע החל מ-'+esc(niceDate(state.weekStart,{day:"numeric",month:"long",year:"numeric"}))+'</span></header>';
+  let html='<header class="print-header"><p>קליית בראשית</p><h1>סידור עבודה שבועי</h1><span>שבוע החל מ-'+esc(niceDate(state.weekStart,{day:"numeric",month:"long",year:"numeric"}))+'</span></header>';
   html+='<div class="print-branches">';
   branches.forEach(branch=>{
     html+='<section class="print-branch"><h2>'+esc(branch.name)+'</h2>';
