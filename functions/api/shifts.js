@@ -148,7 +148,7 @@ export async function onRequestPost({request,env}) {
     const branches=await db.prepare("SELECT branch_id FROM employee_branches WHERE employee_id=?").bind(employeeId).all();
     const allowed=(branches.results||[]).filter(x=>canAccessBranch(user,x.branch_id));
     if(!allowed.length)return fail("אין הרשאה לעובד זה.",403);
-    if(phone&&!/^9725\\d{8}$/.test(phone))return fail("מספר הטלפון אינו תקין. יש להזין מספר נייד ישראלי.");
+    if(phone&&!/^9725\d{8}$/.test(phone))return fail("מספר הטלפון אינו תקין. יש להזין מספר נייד ישראלי.");
     const before=await db.prepare("SELECT id,name,phone FROM employees WHERE id=? AND active=1").bind(employeeId).first();
     if(!before)return fail("העובד לא נמצא.",404);
     await db.prepare("UPDATE employees SET phone=? WHERE id=?").bind(phone,employeeId).run();
