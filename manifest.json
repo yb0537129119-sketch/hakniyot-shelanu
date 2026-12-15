@@ -3,13 +3,13 @@
   "short_name": "משמרות בראשית",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#f4efe4",
-  "theme_color": "#171411",
+  "background_color": "#10090a",
+  "theme_color": "#21090d",
   "lang": "he",
   "dir": "rtl",
   "icons": [
     {
-      "src": "/icon.svg?v=bereshit-v2",
+      "src": "/icon.svg?v=bereshit-red-20261215",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
