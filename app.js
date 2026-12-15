@@ -484,10 +484,28 @@ function attachEvents(){
       board.hidden=false;
       board.style.display="block";
       document.body.classList.add("schedule-print-preview");
-      $("schedulePreviewPrint").onclick=()=>{
-        try{document.body.classList.add("print-mode");window.print()}
-        catch(error){document.body.classList.remove("print-mode");alert("לא ניתן לפתוח הדפסה במכשיר הזה: "+(error?.message||"שגיאה"))}
-      };
+      const printAction=$("schedulePreviewPrint");
+      printAction.type="button";
+      printAction.disabled=false;
+      printAction.addEventListener("click",(event)=>{
+        event.preventDefault();
+        event.stopPropagation();
+        try{
+          if(typeof window.print!=="function")throw new Error("הדפסה אינה נתמכת בדפדפן הזה");
+          printAction.disabled=true;
+          printAction.textContent="פותח אפשרויות הדפסה...";
+          document.body.classList.add("print-mode");
+          window.focus();
+          // Must run directly inside the user's tap; iOS blocks delayed print calls.
+          window.print();
+          window.setTimeout(()=>{printAction.disabled=false;printAction.textContent="🖨️ הדפסה / שמירה כ־PDF"},1200);
+        }catch(error){
+          document.body.classList.remove("print-mode");
+          printAction.disabled=false;
+          printAction.textContent="🖨️ הדפסה / שמירה כ־PDF";
+          alert("לא ניתן לפתוח הדפסה במכשיר הזה: "+(error?.message||"שגיאה"));
+        }
+      },{once:true});
       $("schedulePreviewBack").onclick=closeSchedulePrintPreview;
       window.scrollTo({top:0,behavior:"smooth"});
     }catch(error){
