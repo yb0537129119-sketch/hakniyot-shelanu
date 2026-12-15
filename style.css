@@ -550,3 +550,10 @@ input[type=checkbox]{width:17px;min-height:17px;height:17px;padding:0;accent-col
 .history-directory[open] .history-directory-indicator{transform:rotate(45deg);background:#e7d19b}
 .history-directory-content{padding:0 24px 24px;border-top:1px solid rgba(176,145,83,.2)}
 @media(max-width:600px){.history-directory-toggle{padding:17px 18px;min-height:78px}.history-directory-content{padding:0 18px 18px}.history-directory-hint{font-size:.78rem}.history-directory-indicator{width:38px;height:38px;flex-basis:38px}}
+
+/* Employee directory search and count */
+.employee-search{display:grid;gap:6px;margin:18px 0 4px;color:#79694e;font-size:12px;font-weight:800}
+.employee-search input{width:100%;min-height:44px;border:1px solid #e3d4b9;border-radius:12px;background:#fffdf8;padding:10px 13px;font:inherit;font-weight:500;color:#30271d;outline-offset:2px}
+.employee-search input::placeholder{color:#b2a48e;font-weight:500}
+.employee-list-summary{margin:7px 0 0;color:#95866f;font-size:11px;font-weight:700}
+@media(max-width:600px){.employee-search{margin-top:14px}.employee-search input{min-height:46px;font-size:16px}}
