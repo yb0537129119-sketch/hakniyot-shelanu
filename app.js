@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id);
 const esc=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const SLOT_LABEL={morning:"בוקר",evening:"ערב",late:"ערב מאוחר",off:"חופש"};
 const DAY_LABEL=["יום ראשון","יום שני","יום שלישי","יום רביעי","יום חמישי","יום שישי","שבת"];
-const state={user:null,branches:[],employees:[],assignments:[],availability:[],confirmations:[],dayNotes:[],defaults:[],audit:[],branch:"",weekStart:"",workerToken:"",currentEmployee:null,currentLink:null,beitarSeedRequested:false};
+const state={user:null,branches:[],employees:[],assignments:[],availability:[],confirmations:[],dayNotes:[],defaults:[],audit:[],branch:"",weekStart:"",workerToken:"",currentEmployee:null,currentLink:null,beitarSeedRequested:false,employeeSearch:""};
 function localDate(d){const x=new Date(d);return String(x.getFullYear()).padStart(4,"0")+"-"+String(x.getMonth()+1).padStart(2,"0")+"-"+String(x.getDate()).padStart(2,"0")}
 function parseDate(s){const p=String(s).split("-").map(Number);return new Date(p[0],p[1]-1,p[2],12,0,0)}
 function addDays(s,n){const x=parseDate(s);x.setDate(x.getDate()+n);return localDate(x)}
@@ -109,7 +109,7 @@ function renderWeeklyMatrix(){
     $("assignmentSlot").value="morning";updateAssignmentDefaults();
     $("assignmentForm").scrollIntoView({behavior:"smooth",block:"center"});
   });
-  setScheduleView(state.scheduleView||"table");
+  setScheduleView(state.scheduleView||(window.matchMedia&&window.matchMedia("(max-width: 760px)").matches?"day":"table"));
 }
 function renderBranchChoices(){
   const owner=state.user.role==="owner";
@@ -127,13 +127,19 @@ function renderEmployeeSelects(){
   $("editEmployee").innerHTML=options;
 }
 function renderEmployees(){
-  const list=state.employees.filter(e=>e.active!==false);
+  const active=state.employees.filter(e=>e.active!==false);
+  const query=String(state.employeeSearch||"").trim().toLocaleLowerCase("he");
+  const list=query?active.filter(e=>{
+    const branches=(e.branches||[]).map(b=>b.name).join(" ");
+    return [e.name,e.phone,branches].join(" ").toLocaleLowerCase("he").includes(query);
+  }):active;
+  $("employeeListSummary").textContent=query?"מציג "+list.length+" מתוך "+active.length+" עובדים":active.length+" עובדים במערכת";
   $("employeeList").innerHTML=list.length?list.map(e=>{
     const branchNames=(e.branches||[]).map(b=>b.name).join(" · ");
     const activeLink=!!e.linkCreatedAt;
     const branchRemoval=(e.branches||[]).map(b=>'<button class="mini-btn danger removeEmployeeBranch" data-id="'+esc(e.id)+'" data-branch="'+esc(b.id)+'">הסרה מ'+esc(b.name)+'</button>').join("");
     return '<article class="employee-card employee-card-edit"><div class="employee-card-main"><strong>'+esc(e.name)+'</strong><span class="employee-branches">'+esc(branchNames)+'</span><div class="employee-phone-edit"><label>טלפון נייד<input type="tel" inputmode="tel" autocomplete="tel" placeholder="050-0000000" data-employee-phone="'+esc(e.id)+'" value="'+esc(e.phone||"")+'"></label><button type="button" class="mini-btn saveEmployeePhone" data-id="'+esc(e.id)+'">שמירת טלפון</button></div></div><div class="employee-actions"><button type="button" class="mini-btn linkEmployee" data-id="'+esc(e.id)+'">קישור עובד</button>'+(activeLink?'<button type="button" class="mini-btn danger revokeEmployee" data-id="'+esc(e.id)+'">ביטול קישור</button>':"")+branchRemoval+(state.user.role==="owner"?'<button type="button" class="mini-btn danger deleteEmployee" data-id="'+esc(e.id)+'">מחיקה מלאה מהרשת</button>':"")+'</div></article>';
-  }).join(""):'<div class="empty-state">עדיין לא נוספו עובדים לסניף הזה.</div>';
+  }).join(""):query?'<div class="empty-state">לא נמצאו עובדים שתואמים לחיפוש.</div>':'<div class="empty-state">עדיין לא נוספו עובדים לסניף הזה.</div>';
   document.querySelectorAll(".linkEmployee").forEach(b=>b.onclick=()=>makeEmployeeLink(b.dataset.id));
   document.querySelectorAll(".revokeEmployee").forEach(b=>b.onclick=()=>revokeEmployeeLink(b.dataset.id));
   document.querySelectorAll(".saveEmployeePhone").forEach(b=>b.onclick=()=>updateEmployeePhone(b.dataset.id));
@@ -322,6 +328,7 @@ function attachEvents(){
   $("assignmentBranch").onchange=()=>updateAssignmentDefaults();
   $("assignmentSlot").onchange=()=>{const off=$("assignmentSlot").value==="off";$("assignmentTimes").hidden=off;if(!off)updateAssignmentDefaults()};
   $("assignmentForm").onsubmit=async e=>{e.preventDefault();setError("assignmentError","");const branchId=$("assignmentBranch").value;if(!branchId){setError("assignmentError","בחר סניף לפני הוספת משמרת.");return}try{await api({action:"addAssignment",branchId:branchId,employeeId:$("assignmentEmployee").value,date:$("assignmentDate").value,slot:$("assignmentSlot").value,startTime:$("assignmentStart").value,endTime:$("assignmentEnd").value,notes:$("assignmentNotes").value});$("assignmentNotes").value="";await loadData()}catch(x){setError("assignmentError",x.message)}};
+  $("employeeSearch").oninput=()=>{state.employeeSearch=$("employeeSearch").value;renderEmployees()};
   $("employeeForm").onsubmit=async e=>{e.preventDefault();setError("employeeError","");const ids=state.user.role==="owner"?[...document.querySelectorAll('input[name="employeeBranch"]:checked')].map(x=>x.value):state.branches.map(b=>b.id);try{await api({action:"addEmployee",name:$("employeeName").value,phone:$("employeePhone").value,branchIds:ids});$("employeeName").value="";$("employeePhone").value="";await loadData()}catch(x){setError("employeeError",x.message)}};
   $("generateBranchCredentialsBtn").onclick=async()=>{
     setError("credentialsError","");
