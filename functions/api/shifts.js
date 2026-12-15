@@ -39,12 +39,48 @@ async function employeeAction(db,d,request) {
     const from=validDate(d.from)?d.from:new Date().toISOString().slice(0,10);
     const to=validDate(d.to)?d.to:new Date(Date.now()+6*86400000).toISOString().slice(0,10);
     if(!checkDateRange(from,to)) return fail("טווח התאריכים אינו תקין.");
-    const [shifts,availability,confirmation]=await Promise.all([
-      db.prepare("SELECT a.id,a.shift_date,a.slot,a.start_time,a.end_time,a.notes,a.version,b.name AS branch_name FROM assignments a JOIN branches b ON b.id=a.branch_id JOIN employee_branches eb ON eb.employee_id=a.employee_id AND eb.branch_id=a.branch_id WHERE a.employee_id=? AND a.shift_date BETWEEN ? AND ? ORDER BY a.shift_date,a.start_time").bind(worker.id,from,to).all(),
+    const [shifts,availability,confirmation,branches,attendance]=await Promise.all([
+      db.prepare("SELECT a.id,a.shift_date,a.slot,a.start_time,a.end_time,a.notes,a.version,b.name AS branch_name,a.branch_id FROM assignments a JOIN branches b ON b.id=a.branch_id JOIN employee_branches eb ON eb.employee_id=a.employee_id AND eb.branch_id=a.branch_id WHERE a.employee_id=? AND a.shift_date BETWEEN ? AND ? ORDER BY a.shift_date,a.start_time").bind(worker.id,from,to).all(),
       db.prepare("SELECT available_date,reason FROM availability WHERE employee_id=? AND available_date BETWEEN ? AND ? ORDER BY available_date").bind(worker.id,from,to).all(),
-      db.prepare("SELECT status,note,updated_at FROM confirmations WHERE employee_id=? AND week_start=?").bind(worker.id,d.weekStart||from).first()
+      db.prepare("SELECT status,note,updated_at FROM confirmations WHERE employee_id=? AND week_start=?").bind(worker.id,d.weekStart||from).first(),
+      db.prepare("SELECT b.id,b.name FROM employee_branches eb JOIN branches b ON b.id=eb.branch_id WHERE eb.employee_id=? AND b.active=1 ORDER BY b.name").bind(worker.id).all(),
+      db.prepare("SELECT assignment_id,clock_in,clock_out,status FROM attendance_records WHERE employee_id=? AND clock_in>=? AND clock_in<?").bind(worker.id,from+" 00:00:00",addDaysForApi(to,1)+" 00:00:00").all()
     ]);
-    return json({employee:{name:worker.name},shifts:shifts.results||[],availability:availability.results||[],confirmation:confirmation||null});
+    return json({employee:{name:worker.name},branches:branches.results||[],shifts:shifts.results||[],availability:availability.results||[],attendance:attendance.results||[],confirmation:confirmation||null});
+  }
+  if(action==="employeeLeaveRequest") {
+    const branchId=String(d.branchId||""),start=String(d.startDate||""),end=String(d.endDate||""),reason=String(d.reason||"").trim().slice(0,500);
+    const membership=await db.prepare("SELECT 1 AS ok FROM employee_branches WHERE employee_id=? AND branch_id=?").bind(worker.id,branchId).first();
+    if(!membership||!validDate(start)||!validDate(end)||end<start||!checkDateRange(start,end))return fail("יש לבחור סניף וטווח תאריכים תקין של עד 90 יום.");
+    if(!reason)return fail("יש לכתוב סיבה קצרה לבקשה.");
+    const overlap=await db.prepare("SELECT id FROM leave_requests WHERE employee_id=? AND branch_id=? AND status='pending' AND start_date<=? AND end_date>=?").bind(worker.id,branchId,end,start).first();
+    if(overlap)return fail("כבר קיימת בקשה ממתינה שחופפת לתאריכים האלה.",409);
+    const id=randomId();
+    await db.prepare("INSERT INTO leave_requests(id,employee_id,branch_id,start_date,end_date,reason) VALUES(?,?,?,?,?,?)").bind(id,worker.id,branchId,start,end,reason).run();
+    await audit(db,"employee",worker.id,branchId,"leave.request","leave_request",id,null,{id,employee_id:worker.id,branch_id:branchId,start_date:start,end_date:end,reason,status:"pending"});
+    return json({ok:true,id});
+  }
+  if(action==="employeeClock") {
+    const assignmentId=String(d.assignmentId||""),mode=String(d.mode||"");
+    if(!["in","out"].includes(mode))return fail("פעולת נוכחות לא תקינה.");
+    const assignment=await db.prepare("SELECT id,employee_id,branch_id,shift_date FROM assignments WHERE id=? AND employee_id=? AND slot<>'off'").bind(assignmentId,worker.id).first();
+    if(!assignment)return fail("המשמרת לא נמצאה בחשבון העובד.",404);
+    const todayParts=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Jerusalem",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());
+    const today=todayParts.find(x=>x.type==="year").value+"-"+todayParts.find(x=>x.type==="month").value+"-"+todayParts.find(x=>x.type==="day").value;
+    if(assignment.shift_date!==today)return fail("אפשר לדווח נוכחות רק ביום המשמרת.");
+    const existing=await db.prepare("SELECT * FROM attendance_records WHERE assignment_id=?").bind(assignmentId).first();
+    if(mode==="in") {
+      if(existing)return fail("כבר נרשמה התחלת משמרת עבור השיבוץ הזה.",409);
+      const id=randomId();
+      await db.prepare("INSERT INTO attendance_records(id,assignment_id,employee_id,branch_id,clock_in) VALUES(?,?,?,?,CURRENT_TIMESTAMP)").bind(id,assignmentId,worker.id,assignment.branch_id).run();
+      await audit(db,"employee",worker.id,assignment.branch_id,"attendance.clock_in","attendance",id,null,{assignment_id:assignmentId});
+      return json({ok:true,mode:"in"});
+    }
+    if(!existing||existing.clock_out)return fail("לא נמצאה התחלת משמרת פתוחה לסיום.",409);
+    await db.prepare("UPDATE attendance_records SET clock_out=CURRENT_TIMESTAMP,status='pending' WHERE id=? AND clock_out IS NULL").bind(existing.id).run();
+    const after=await db.prepare("SELECT * FROM attendance_records WHERE id=?").bind(existing.id).first();
+    await audit(db,"employee",worker.id,assignment.branch_id,"attendance.clock_out","attendance",existing.id,existing,after);
+    return json({ok:true,mode:"out"});
   }
   if(action==="employeeConfirm") {
     if(!validDate(d.weekStart)) return fail("תאריך תחילת השבוע אינו תקין.");
@@ -113,18 +149,21 @@ export async function onRequestPost({request,env}) {
     const ids=selected.map(b=>b.id);
     if(!ids.length) return json({branches:[],assignments:[],employees:[],availability:[],confirmations:[],dayNotes:[],defaults:[],audit:[]});
     const marks=ids.map(()=>"?").join(",");
-    const [assignments,employees,availability,confirmations,dayNotes,defaults,auditRows]=await Promise.all([
-      db.prepare("SELECT a.*,e.name AS employee_name,b.name AS branch_name FROM assignments a JOIN employees e ON e.id=a.employee_id JOIN branches b ON b.id=a.branch_id WHERE a.branch_id IN ("+marks+") AND a.shift_date BETWEEN ? AND ? ORDER BY a.shift_date,a.start_time").bind(...ids,from,to).all(),
+    const allIds=allowed.map(b=>b.id),allMarks=allIds.map(()=>"?").join(",");
+    const [assignments,employees,availability,confirmations,dayNotes,defaults,auditRows,leaveRequests,attendance]=await Promise.all([
+      db.prepare("SELECT a.*,e.name AS employee_name,b.name AS branch_name FROM assignments a JOIN employees e ON e.id=a.employee_id JOIN branches b ON b.id=a.branch_id WHERE a.branch_id IN ("+allMarks+") AND a.shift_date BETWEEN ? AND ? ORDER BY a.shift_date,a.start_time").bind(...allIds,from,to).all(),
       db.prepare("SELECT e.id,e.name,e.phone,e.active,eb.branch_id,b.name AS branch_name, (SELECT l.created_at FROM employee_links l WHERE l.employee_id=e.id AND l.revoked_at IS NULL ORDER BY l.created_at DESC LIMIT 1) AS link_created_at FROM employees e JOIN employee_branches eb ON eb.employee_id=e.id JOIN branches b ON b.id=eb.branch_id WHERE e.active=1 AND eb.branch_id IN ("+marks+") ORDER BY e.name").bind(...ids).all(),
       db.prepare("SELECT v.*,e.name AS employee_name FROM availability v JOIN employees e ON e.id=v.employee_id JOIN employee_branches eb ON eb.employee_id=e.id WHERE eb.branch_id IN ("+marks+") AND v.available_date BETWEEN ? AND ? GROUP BY v.id ORDER BY v.available_date").bind(...ids,from,to).all(),
       db.prepare("SELECT c.*,e.name AS employee_name FROM confirmations c JOIN employees e ON e.id=c.employee_id JOIN employee_branches eb ON eb.employee_id=e.id WHERE eb.branch_id IN ("+marks+") AND c.week_start BETWEEN ? AND ? GROUP BY c.employee_id,c.week_start ORDER BY e.name").bind(...ids,from,to).all(),
       db.prepare("SELECT * FROM day_notes WHERE branch_id IN ("+marks+") AND note_date BETWEEN ? AND ? ORDER BY note_date").bind(...ids,from,to).all(),
       db.prepare("SELECT * FROM schedule_defaults WHERE branch_id IN ("+marks+") ORDER BY weekday,slot").bind(...ids).all(),
       db.prepare("SELECT a.*,COALESCE(u.name,e.name,'משתמש') AS actor_name FROM audit_log a LEFT JOIN users u ON a.actor_type='user' AND u.id=a.actor_id LEFT JOIN employees e ON a.actor_type='employee' AND e.id=a.actor_id WHERE a.branch_id IN ("+marks+") ORDER BY a.created_at DESC LIMIT 30").bind(...ids).all(),
+      db.prepare("SELECT l.*,e.name AS employee_name,b.name AS branch_name FROM leave_requests l JOIN employees e ON e.id=l.employee_id JOIN branches b ON b.id=l.branch_id WHERE l.branch_id IN ("+marks+") AND l.start_date<=? AND l.end_date>=? ORDER BY CASE l.status WHEN 'pending' THEN 0 ELSE 1 END,l.created_at DESC").bind(...ids,to,from).all(),
+      db.prepare("SELECT ar.*,e.name AS employee_name,b.name AS branch_name,a.shift_date,a.start_time,a.end_time FROM attendance_records ar JOIN employees e ON e.id=ar.employee_id JOIN branches b ON b.id=ar.branch_id JOIN assignments a ON a.id=ar.assignment_id WHERE ar.branch_id IN ("+marks+") AND a.shift_date BETWEEN ? AND ? ORDER BY a.shift_date DESC,ar.clock_in DESC").bind(...ids,from,to).all()
     ]);
     const staffMap=new Map();
     for(const e of employees.results||[]){if(!staffMap.has(e.id))staffMap.set(e.id,{id:e.id,name:e.name,phone:e.phone,active:!!e.active,branches:[],linkCreatedAt:e.link_created_at||null});staffMap.get(e.id).branches.push({id:e.branch_id,name:e.branch_name})}
-    return json({branches:allowed,assignments:assignments.results||[],employees:[...staffMap.values()],availability:availability.results||[],confirmations:confirmations.results||[],dayNotes:dayNotes.results||[],defaults:defaults.results||[],audit:auditRows.results||[]});
+    return json({branches:allowed,assignments:assignments.results||[],employees:[...staffMap.values()],availability:availability.results||[],confirmations:confirmations.results||[],dayNotes:dayNotes.results||[],defaults:defaults.results||[],audit:auditRows.results||[],leaveRequests:leaveRequests.results||[],attendance:attendance.results||[]});
   }
 
   if(action==="addEmployee") {
@@ -279,6 +318,39 @@ export async function onRequestPost({request,env}) {
     return json({ok:true});
   }
 
+  if(action==="reviewLeaveRequest") {
+    const id=String(d.id||""),status=String(d.status||""),note=String(d.note||"").trim().slice(0,500);
+    if(!["approved","rejected"].includes(status))return fail("סטטוס החלטה לא תקין.");
+    const before=await db.prepare("SELECT * FROM leave_requests WHERE id=?").bind(id).first();
+    if(!before||!canAccessBranch(user,before.branch_id))return fail("הבקשה לא נמצאה או שאין הרשאה.",403);
+    if(before.status!=="pending")return fail("הבקשה כבר טופלה.",409);
+    await db.prepare("UPDATE leave_requests SET status=?,manager_note=?,reviewed_by=?,reviewed_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending'").bind(status,note,user.id,id).run();
+    if(status==="approved") {
+      const count=(new Date(before.end_date+"T12:00:00Z")-new Date(before.start_date+"T12:00:00Z"))/86400000;
+      const statements=[];
+      for(let i=0;i<=count;i++){
+        const date=new Date(before.start_date+"T12:00:00Z");date.setUTCDate(date.getUTCDate()+i);const day=date.toISOString().slice(0,10);
+        const old=await db.prepare("SELECT id FROM availability WHERE employee_id=? AND available_date=?").bind(before.employee_id,day).first();
+        const avId=old?.id||randomId();
+        statements.push(db.prepare("INSERT INTO availability(id,employee_id,available_date,reason,created_by_type,created_by) VALUES(?,?,?,?,'user',?) ON CONFLICT(employee_id,available_date) DO UPDATE SET reason=excluded.reason,created_by_type='user',created_by=excluded.created_by,created_at=CURRENT_TIMESTAMP").bind(avId,before.employee_id,day,"חופשה שאושרה: "+before.reason,user.id));
+      }
+      for(let i=0;i<statements.length;i+=50)await db.batch(statements.slice(i,i+50));
+    }
+    const after=await db.prepare("SELECT * FROM leave_requests WHERE id=?").bind(id).first();
+    await audit(db,"user",user.id,before.branch_id,"leave."+status,"leave_request",id,before,after);
+    return json({ok:true,status});
+  }
+  if(action==="verifyAttendance") {
+    const id=String(d.id||""),status=String(d.status||"");
+    if(!["approved","needs_review"].includes(status))return fail("סטטוס נוכחות לא תקין.");
+    const before=await db.prepare("SELECT * FROM attendance_records WHERE id=?").bind(id).first();
+    if(!before||!canAccessBranch(user,before.branch_id))return fail("דיווח הנוכחות לא נמצא או שאין הרשאה.",403);
+    if(!before.clock_out)return fail("העובד עדיין לא סיים את המשמרת.",409);
+    await db.prepare("UPDATE attendance_records SET status=?,verified_by=?,verified_at=CURRENT_TIMESTAMP WHERE id=?").bind(status,user.id,id).run();
+    const after=await db.prepare("SELECT * FROM attendance_records WHERE id=?").bind(id).first();
+    await audit(db,"user",user.id,before.branch_id,"attendance."+status,"attendance",id,before,after);
+    return json({ok:true,status});
+  }
   if(action==="setAvailability") {
     const employeeId=String(d.employeeId||""),date=String(d.date||""),reason=String(d.reason||"").trim().slice(0,250),branchId=String(d.branchId||"");
     await needBranch(user,branchId);
