@@ -137,17 +137,22 @@
             </form>
           </section>
 
-          <section class="panel">
-            <div class="panel-heading"><div><p class="kicker">TEAM DIRECTORY</p><h2>עובדים</h2></div><span class="panel-icon">♙</span></div>
-            <form id="employeeForm" class="form-stack compact">
-              <label>שם העובד<input id="employeeName" required maxlength="100" placeholder="שם מלא"></label>
-              <label>טלפון נייד<input id="employeePhone" inputmode="tel" placeholder="05X-XXXXXXX"></label>
-              <div id="employeeBranchChoices" class="branch-choices"></div>
-              <button class="btn btn-soft full" type="submit">＋ הוספת עובד</button>
-              <p id="employeeError" class="form-error" role="alert"></p>
-            </form>
-            <div id="employeeList" class="employee-list"></div>
-          </section>
+          <details class="panel employee-directory">
+            <summary class="panel-heading employee-directory-toggle">
+              <div><p class="kicker">ניהול צוות</p><h2>עובדים</h2><span class="employee-directory-hint">פתיחת רשימת העובדים וניהול פרטים</span></div>
+              <span class="employee-directory-indicator" aria-hidden="true">＋</span>
+            </summary>
+            <div class="employee-directory-content">
+              <form id="employeeForm" class="form-stack compact">
+                <label>שם העובד<input id="employeeName" required maxlength="100" placeholder="שם מלא"></label>
+                <label>טלפון נייד<input id="employeePhone" inputmode="tel" placeholder="05X-XXXXXXX"></label>
+                <div id="employeeBranchChoices" class="branch-choices"></div>
+                <button class="btn btn-soft full" type="submit">＋ הוספת עובד</button>
+                <p id="employeeError" class="form-error" role="alert"></p>
+              </form>
+              <div id="employeeList" class="employee-list"></div>
+            </div>
+          </details>
 
           <section id="managerPanel" class="panel" hidden>
             <div class="panel-heading"><div><p class="kicker">ACCESS CONTROL</p><h2>מנהלי סניפים</h2></div><span class="panel-icon">♧</span></div>
