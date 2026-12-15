@@ -121,7 +121,6 @@ export async function onRequestPost({request,env}) {
       db.prepare("SELECT * FROM day_notes WHERE branch_id IN ("+marks+") AND note_date BETWEEN ? AND ? ORDER BY note_date").bind(...ids,from,to).all(),
       db.prepare("SELECT * FROM schedule_defaults WHERE branch_id IN ("+marks+") ORDER BY weekday,slot").bind(...ids).all(),
       db.prepare("SELECT a.*,COALESCE(u.name,e.name,'משתמש') AS actor_name FROM audit_log a LEFT JOIN users u ON a.actor_type='user' AND u.id=a.actor_id LEFT JOIN employees e ON a.actor_type='employee' AND e.id=a.actor_id WHERE a.branch_id IN ("+marks+") ORDER BY a.created_at DESC LIMIT 30").bind(...ids).all(),
-      db.prepare("SELECT employee_id,created_at FROM employee_links WHERE revoked_at IS NULL ORDER BY created_at DESC").all()
     ]);
     const staffMap=new Map();
     for(const e of employees.results||[]){if(!staffMap.has(e.id))staffMap.set(e.id,{id:e.id,name:e.name,phone:e.phone,active:!!e.active,branches:[],linkCreatedAt:e.link_created_at||null});staffMap.get(e.id).branches.push({id:e.branch_id,name:e.branch_name})}
@@ -177,12 +176,13 @@ export async function onRequestPost({request,env}) {
   if(action==="createEmployeeLink") {
     const employeeId=String(d.employeeId||"");
     const branchRows=await db.prepare("SELECT branch_id FROM employee_branches WHERE employee_id=?").bind(employeeId).all();
+    const authorizedBranch=(branchRows.results||[]).find(x=>canAccessBranch(user,x.branch_id));
     const employee=await db.prepare("SELECT id,name,phone FROM employees WHERE id=? AND active=1").bind(employeeId).first();
-    if(!employee||!(branchRows.results||[]).some(x=>canAccessBranch(user,x.branch_id))) return fail("אין הרשאה לעובד זה.",403);
+    if(!employee||!authorizedBranch) return fail("אין הרשאה לעובד זה.",403);
     await db.prepare("UPDATE employee_links SET revoked_at=CURRENT_TIMESTAMP WHERE employee_id=? AND revoked_at IS NULL").bind(employeeId).run();
     const token=randomToken(32),tokenHash=await sha256(token),linkId=randomId();
     await db.prepare("INSERT INTO employee_links(id,employee_id,token_hash) VALUES(?,?,?)").bind(linkId,employeeId,tokenHash).run();
-    await audit(db,"user",user.id,branchRows.results[0]?.branch_id,"employee.link.create","employee_link",linkId,null,{employeeId});
+    await audit(db,"user",user.id,authorizedBranch.branch_id,"employee.link.create","employee_link",linkId,null,{employeeId});
     const url=new URL(request.url).origin+"/?worker="+token;
     return json({ok:true,url,phone:employee.phone,name:employee.name});
   }
