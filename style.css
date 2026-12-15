@@ -973,3 +973,45 @@ body.hours-print-mode #hoursPrintBoard {
     page-break-inside: avoid !important;
   }
 }
+
+
+/* Same-tab schedule preview: avoids popup blockers and gives iPhone users a clear print step. */
+body.schedule-print-preview { overflow: hidden; }
+body.schedule-print-preview * { visibility: hidden !important; }
+body.schedule-print-preview #printBoard,
+body.schedule-print-preview #printBoard * { visibility: visible !important; }
+body.schedule-print-preview #printBoard {
+  display: block !important;
+  position: fixed;
+  z-index: 99998;
+  inset: 0;
+  overflow: auto;
+  padding: 14px;
+  background: #eee8dc;
+  color: #30271d;
+}
+.print-preview-actions {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 9px;
+  max-width: 1120px;
+  padding: 10px;
+  margin: 0 auto 12px;
+  border: 1px solid #e3d4b7;
+  border-radius: 13px;
+  background: #fffdf8;
+  box-shadow: 0 5px 18px rgba(62,45,15,.08);
+}
+.print-preview-actions span { flex-basis: 100%; text-align: center; color: #897a60; font-size: 11px; }
+@media(max-width:600px) {
+  body.schedule-print-preview #printBoard { padding: 8px; }
+  .print-preview-actions button { flex: 1; }
+}
+@media print {
+  body.print-mode .print-preview-actions { display: none !important; }
+}
