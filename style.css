@@ -1435,3 +1435,92 @@ input:focus,select:focus,textarea:focus {
 .auth-foot{color:#89785e;letter-spacing:.15px}
 @media(max-width:760px){.auth-shell{min-height:calc(100svh - 64px);padding-top:18px;padding-bottom:28px}.auth-shell:before{bottom:-70px;height:230px}.auth-card{padding:28px 22px}}
 @media(prefers-reduced-motion:reduce){.auth-shell:before,.auth-shell:after,.auth-brandline,.gold-line,.auth-card,.auth-emblem,.auth-emblem:after{animation:none!important}}
+
+
+/* Site-wide Bereshit motion and stronger brand contrast */
+:root{
+  --gold:#b48732;
+  --gold-bright:#dfb85f;
+  --red:#a51f2b;
+  --red2:#c23b3d;
+  --ink:#261c15;
+  --muted:#746550;
+  --line:#dfcfaf;
+  --shadow:0 12px 32px rgba(57,37,16,.075);
+}
+body{
+  background:
+    radial-gradient(ellipse at 8% 12%,rgba(210,168,83,.19),transparent 32%),
+    radial-gradient(ellipse at 92% 52%,rgba(157,43,49,.075),transparent 31%),
+    linear-gradient(180deg,#f8f0e1 0%,#f0e5d1 55%,#f7f0e4 100%);
+}
+.ambient-one{background:#d9ad52;opacity:.34}
+.ambient-two{background:#c77d70;opacity:.29}
+.topbar{position:relative}
+.brand-mark{transition:transform .45s ease,box-shadow .45s ease}
+.brand:hover .brand-mark{transform:rotate(-5deg) translateY(-2px);box-shadow:0 9px 22px rgba(117,79,24,.22)}
+.hero{background:linear-gradient(112deg,#171411 0%,#352319 48%,#76272e 100%);border-color:#c39a4c}
+.panel,.metric-card,.dashboard-stat,.branch-picker-card,.worker-card,.manager-request,.day-card,.employee-card,.manager-row{
+  transition:transform .28s cubic-bezier(.2,.7,.25,1),box-shadow .28s ease,border-color .28s ease,background-color .28s ease;
+}
+.panel{border-color:#dfcfb0;box-shadow:0 10px 28px rgba(57,37,16,.06)}
+.panel-heading h2,.section-title{color:#302116}
+.metric-card{background:linear-gradient(145deg,#fffdf7 0%,#f5e8ce 100%);border-color:#dfc99b}
+.metric-card strong{color:#302116}
+.metric-alert{background:linear-gradient(145deg,#fff8f4,#f8e6df);border-color:#e7c2b8}
+.btn{transition:transform .22s ease,box-shadow .22s ease,filter .22s ease,background .22s ease}
+.btn-primary{background:linear-gradient(105deg,#921c27 0%,#b42c34 58%,#c23e3d 100%);box-shadow:0 7px 17px rgba(143,32,38,.2)}
+.btn-soft{background:linear-gradient(135deg,#f8edcf,#ead4a4);border-color:#d5b777;color:#694918}
+input:focus,select:focus,textarea:focus{border-color:#b58a3d;box-shadow:0 0 0 3px rgba(190,146,58,.18)}
+@keyframes siteEnter{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+@keyframes softGlow{0%,100%{box-shadow:0 8px 22px rgba(57,37,16,.055)}50%{box-shadow:0 13px 30px rgba(57,37,16,.095)}}
+@keyframes siteShimmer{0%{background-position:180% 0}100%{background-position:-180% 0}}
+main:not(:has(.auth-shell)) .hero{animation:siteEnter .65s ease both}
+main:not(:has(.auth-shell)) .metric-card,
+main:not(:has(.auth-shell)) .dashboard-stat,
+main:not(:has(.auth-shell)) .panel,
+main:not(:has(.auth-shell)) .branch-picker-card,
+main:not(:has(.auth-shell)) .worker-card{
+  animation:siteEnter .55s ease both;
+}
+main:not(:has(.auth-shell)) .metric-card:nth-child(2),
+main:not(:has(.auth-shell)) .dashboard-stat:nth-child(2){animation-delay:.06s}
+main:not(:has(.auth-shell)) .metric-card:nth-child(3),
+main:not(:has(.auth-shell)) .dashboard-stat:nth-child(3){animation-delay:.12s}
+main:not(:has(.auth-shell)) .metric-card:nth-child(4),
+main:not(:has(.auth-shell)) .dashboard-stat:nth-child(4){animation-delay:.18s}
+@media(hover:hover) and (pointer:fine){
+  .panel:hover,.metric-card:hover,.dashboard-stat:hover,.branch-picker-card:hover,.worker-card:hover,.manager-request:hover,.day-card:hover,.employee-card:hover,.manager-row:hover{
+    transform:translateY(-2px);
+    border-color:#d2b77e;
+    box-shadow:0 15px 34px rgba(57,37,16,.10);
+  }
+  .btn:not(:disabled):hover{transform:translateY(-1px);filter:brightness(1.045)}
+  .btn-primary:not(:disabled):hover{box-shadow:0 11px 23px rgba(143,32,38,.27)}
+}
+.branch-tab[aria-selected="true"],.branch-tab.active{
+  background:linear-gradient(135deg,#f3e2b9,#e2c27c);
+  border-color:#c6a15a;
+  color:#523813;
+  box-shadow:0 4px 12px rgba(133,95,34,.12);
+}
+.schedule-legend .dot{box-shadow:0 0 0 3px rgba(196,161,90,.12)}
+.alert-row{border-right-color:#b52e35;background:linear-gradient(100deg,#fff6f2,#fbe9e4)}
+.status-confirmed{background:#e3f0e5;color:#2f6b43}
+.status-constraint{background:#f9e5e1;color:#a22d2b}
+.worker-weekbar{background:linear-gradient(110deg,#f8edda,#f1dfbb)}
+.worker-response{border-color:#dfc99f}
+@media(max-width:760px){
+  .panel{box-shadow:0 6px 18px rgba(57,37,16,.05)}
+  .metric-card,.dashboard-stat{animation-duration:.45s}
+  .hero{background:linear-gradient(120deg,#171411 0%,#382319 52%,#74272d 100%)}
+}
+@media(prefers-reduced-motion:reduce){
+  main:not(:has(.auth-shell)) .hero,
+  main:not(:has(.auth-shell)) .metric-card,
+  main:not(:has(.auth-shell)) .dashboard-stat,
+  main:not(:has(.auth-shell)) .panel,
+  main:not(:has(.auth-shell)) .branch-picker-card,
+  main:not(:has(.auth-shell)) .worker-card{animation:none!important}
+  .panel,.metric-card,.dashboard-stat,.branch-picker-card,.worker-card,.manager-request,.day-card,.employee-card,.manager-row,.btn,.brand-mark{transition:none!important}
+}
