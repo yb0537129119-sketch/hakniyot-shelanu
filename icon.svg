@@ -22,7 +22,7 @@
  <ellipse cx="329" cy="228" rx="11" ry="20" transform="rotate(78 329 228)"/>
  <circle cx="256" cy="130" r="7"/><circle cx="228" cy="113" r="6"/><circle cx="284" cy="112" r="6"/>
 </g>
-<text x="256" y="365" text-anchor="middle" direction="rtl" unicode-bidi="bidi-override" font-family="Arial,sans-serif" font-size="76" font-weight="700" letter-spacing="1" fill="#171513">בראשית</text>
+<text x="256" y="365" text-anchor="middle" font-family="Arial,sans-serif" font-size="76" font-weight="700" letter-spacing="1" fill="#171513">בראשית</text>
 <path d="M112 394h44m200 0h44" stroke="url(#gold)" stroke-width="4" stroke-linecap="round"/>
 <path d="M156 378h200l-12 30H168z" fill="#b51f2e"/>
 <text x="256" y="401" text-anchor="middle" direction="rtl" unicode-bidi="bidi-override" font-family="Arial,sans-serif" font-size="25" font-weight="700" fill="#fffaf0">בית קלייה</text>
