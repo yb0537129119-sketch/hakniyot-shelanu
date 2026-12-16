@@ -1524,3 +1524,128 @@ main:not(:has(.auth-shell)) .dashboard-stat:nth-child(4){animation-delay:.18s}
   main:not(:has(.auth-shell)) .worker-card{animation:none!important}
   .panel,.metric-card,.dashboard-stat,.branch-picker-card,.worker-card,.manager-request,.day-card,.employee-card,.manager-row,.btn,.brand-mark{transition:none!important}
 }
+
+
+/* BERESHIT STOREFRONT PALETTE — charcoal, signature red, limestone and warm cream. */
+:root{
+  --ink:#211d1b;
+  --muted:#766e65;
+  --gold:#a98a5a;
+  --gold-bright:#d8bd8c;
+  --red:#c51f2b;
+  --red2:#e02d37;
+  --line:#d9cbb8;
+  --shadow:0 12px 30px rgba(32,25,21,.085);
+}
+body{
+  color:#282321;
+  background:
+    radial-gradient(ellipse at 8% 9%,rgba(197,31,43,.075),transparent 31%),
+    radial-gradient(ellipse at 92% 76%,rgba(169,138,90,.14),transparent 34%),
+    linear-gradient(180deg,#f5f0e8 0%,#eae2d6 52%,#f4eee5 100%);
+}
+.ambient-one{background:#c51f2b;opacity:.18}
+.ambient-two{background:#c4a878;opacity:.28}
+.hero{
+  color:#fff8ec;
+  border-color:#a98a5a;
+  background:linear-gradient(112deg,#171616 0%,#25201e 55%,#4a171b 100%);
+  box-shadow:0 20px 46px rgba(32,20,18,.22);
+}
+.hero:before{
+  background:
+    radial-gradient(ellipse at 18% 20%,rgba(222,190,139,.28),transparent 42%),
+    radial-gradient(ellipse at 76% 5%,rgba(197,31,43,.36),transparent 46%),
+    linear-gradient(180deg,rgba(197,31,43,.12),rgba(23,22,22,.02));
+}
+.hero:after{border-color:rgba(222,190,139,.2)}
+.hero .kicker,.hero h1 em,.hero-copy>p:last-child{color:#e5cfa9}
+.hero-seal{background:linear-gradient(145deg,#f5e5c8,#cbb28b);color:#241d19;border-color:#dfc69c}
+.topbar{color:#2b2521}
+.brand-mark,.auth-emblem{
+  color:#241d19;
+  background:linear-gradient(145deg,#f2e2c3 0%,#c9ad7d 58%,#9c7d50 100%);
+  border-color:#b99a68;
+}
+.panel,.worker-card,.auth-card{
+  background:rgba(255,252,246,.97);
+  border-color:#d8c8b2;
+  box-shadow:0 10px 28px rgba(39,29,22,.075);
+}
+.panel-heading h2,.section-title,.metric-card strong{color:#292321}
+.kicker,.panel-heading .kicker{color:#9a292d}
+.metric-card{
+  color:#2b2521;
+  border-color:#d8c7ad;
+  background:linear-gradient(145deg,#fffdf8 0%,#eee5d8 100%);
+}
+.metric-alert{background:linear-gradient(145deg,#fff5f2,#f7e1df);border-color:#e5b9b5}
+.btn-primary,.auth-card .btn-primary{
+  color:#fff8f2;
+  background:linear-gradient(105deg,#a91825 0%,#ca202d 58%,#e0373d 100%);
+  border-color:#a91825;
+  box-shadow:0 8px 19px rgba(166,25,37,.24);
+}
+.btn-primary:hover,.auth-card .btn-primary:hover{filter:brightness(1.08)}
+.btn-soft{
+  color:#42352b;
+  background:linear-gradient(135deg,#f4ecdf,#e4d6c1);
+  border-color:#cdbb9f;
+}
+.btn-ghost{color:#51453b;border-color:#d4c5b0}
+.toolbar,.toolbar-main,.toolbar-buttons{border-color:#d9cbb8}
+input,select,textarea,.form-control{
+  color:#292321;
+  background:#fffdf9;
+  border-color:#d7c8b4;
+}
+input:focus,select:focus,textarea:focus{border-color:#c51f2b;box-shadow:0 0 0 3px rgba(197,31,43,.13)}
+.branch-tabs{border-color:#d9cbb8}
+.branch-tab{background:#f7f1e8;border-color:#d8c9b5;color:#4c4037}
+.branch-tab.active,.branch-tab[aria-selected="true"]{
+  color:#fff8f1;
+  background:linear-gradient(120deg,#a71925,#cc2631);
+  border-color:#a71925;
+  box-shadow:0 5px 14px rgba(166,25,37,.18);
+}
+.branch-tag,.user-chip{background:#eee3d1;border-color:#d5c2a3;color:#5a4632}
+.day-card{background:#fffdf8;border-color:#d9cbb8}
+.day-card-heading{background:linear-gradient(100deg,#262221,#3b302c);color:#fff6e9;border-color:#292321}
+.day-card-heading span{color:#e8d2ac}
+.shift-card{background:#fffaf1;border-color:#e1d4c1}
+.shift-card[data-type="morning"],.shift-card.morning{border-right-color:#c9a35f}
+.shift-card[data-type="evening"],.shift-card.evening{border-right-color:#c51f2b}
+.shift-card[data-type="late"],.shift-card.late{border-right-color:#776b61}
+.shift-card strong{color:#2d2521}
+.mini-btn.danger{color:#a71925;background:#fff0ee;border-color:#e8c2be}
+.schedule-legend{color:#594d42}
+.schedule-legend .dot{box-shadow:0 0 0 3px rgba(169,138,90,.13)}
+.employee-card,.dashboard-stat,.dashboard-branch-row,.manager-request{
+  background:linear-gradient(145deg,#fffdf8,#f1e8dc);
+  border-color:#dbccb8;
+}
+.dashboard-stat-icon,.panel-icon{background:#efe2ce;color:#9c242c}
+.alert-row{background:linear-gradient(100deg,#fff5f2,#f7e3df);border-right-color:#c51f2b}
+.status-not_sent{background:#eee8df;color:#766b60}
+.status-confirmed{background:#e3eee5;color:#326947}
+.status-constraint{background:#f8e3e0;color:#a51e29}
+.worker-weekbar{background:linear-gradient(110deg,#292322,#45342e);color:#fff6e9}
+.worker-weekbar .btn{background:#f0e3cd;color:#352a22;border-color:#d7c09a}
+.worker-response{background:#fffaf2;border-color:#d9cbb8}
+.auth-shell:before{
+  background:
+    radial-gradient(ellipse at 22% 24%,rgba(214,190,151,.35),transparent 42%),
+    radial-gradient(ellipse at 76% 8%,rgba(197,31,43,.2),transparent 43%),
+    linear-gradient(180deg,rgba(197,31,43,.08),rgba(247,237,218,.02));
+}
+.auth-shell:after{background:radial-gradient(circle,rgba(214,190,151,.24),rgba(197,31,43,.06) 42%,transparent 70%)}
+.auth-card{background:linear-gradient(145deg,rgba(255,253,248,.99),rgba(241,232,219,.98));border-color:#cdbb9d}
+.auth-card .form-stack input{background:#fffdf9;border-color:#d7c8b4}
+.auth-foot{color:#796d60}
+.app-footer{color:#81766a;border-color:#d7c9b7}
+@media(hover:hover) and (pointer:fine){
+ .panel:hover,.metric-card:hover,.dashboard-stat:hover,.branch-picker-card:hover,.worker-card:hover,.manager-request:hover,.day-card:hover,.employee-card:hover,.manager-row:hover{border-color:#c9a98a;box-shadow:0 15px 34px rgba(39,29,22,.11)}
+}
+@media(prefers-reduced-motion:reduce){
+ .hero:before,.auth-shell:before,.auth-shell:after{animation:none!important}
+}
