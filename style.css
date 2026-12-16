@@ -1297,3 +1297,115 @@ input:focus, select:focus, textarea:focus {
   html { scroll-behavior:auto; }
   *, *:before, *:after { transition-duration:.01ms!important; animation-duration:.01ms!important; }
 }
+
+
+/* Bereshit signature motion: a calm, recurring tide and warmer brand contrast. */
+:root {
+  --gold:#b58a36;
+  --gold-bright:#d2aa5b;
+  --red:#a92830;
+  --ink:#261d16;
+  --muted:#766953;
+  --line:#dfd0b4;
+}
+body {
+  background:
+    radial-gradient(ellipse at 12% 8%,rgba(205,164,76,.20),transparent 34%),
+    radial-gradient(ellipse at 92% 78%,rgba(151,43,47,.085),transparent 30%),
+    linear-gradient(180deg,#f8f0df 0%,#f1e6d2 55%,#f7efe2 100%);
+}
+.ambient {
+  opacity:.34;
+  will-change:transform,opacity;
+  animation:ambientDrift 16s ease-in-out infinite;
+}
+.ambient-one { background:#d7ad55; }
+.ambient-two { background:#c98a72; animation-delay:-8s; }
+@keyframes ambientDrift {
+  0%,100% { transform:translate3d(0,0,0) scale(.94); opacity:.24; }
+  50% { transform:translate3d(22px,-16px,0) scale(1.12); opacity:.42; }
+}
+.hero {
+  isolation:isolate;
+  border-color:#bd9146;
+  background:linear-gradient(112deg,#171411 0%,#30221a 48%,#70272d 100%);
+  box-shadow:0 20px 46px rgba(69,34,20,.20);
+}
+.hero:before {
+  content:"";
+  position:absolute;
+  z-index:0;
+  pointer-events:none;
+  left:-18%;
+  right:-18%;
+  bottom:-78%;
+  height:125%;
+  border-radius:46% 54% 0 0 / 28% 34% 0 0;
+  background:
+    radial-gradient(ellipse at 22% 15%,rgba(235,199,125,.38),transparent 40%),
+    radial-gradient(ellipse at 70% 5%,rgba(177,65,65,.42),transparent 46%),
+    linear-gradient(180deg,rgba(203,160,81,.17),rgba(33,24,20,.02));
+  transform:rotate(-3deg) translate3d(-2%,0,0);
+  animation:bereshitTide 9s ease-in-out infinite;
+}
+.hero:after {
+  border-color:rgba(235,201,135,.22);
+  box-shadow:0 0 0 24px rgba(235,201,135,.04),0 0 0 50px rgba(235,201,135,.025);
+  animation:heroHalo 12s ease-in-out infinite;
+}
+.hero-copy,.hero-seal { position:relative; z-index:1; }
+@keyframes bereshitTide {
+  0%,100% { transform:rotate(-3deg) translate3d(-2%,0,0) scaleY(.94); }
+  50% { transform:rotate(2deg) translate3d(3%,-9px,0) scaleY(1.08); }
+}
+@keyframes heroHalo {
+  0%,100% { transform:translate3d(0,0,0) scale(.96); opacity:.72; }
+  50% { transform:translate3d(12px,8px,0) scale(1.06); opacity:1; }
+}
+.brand-mark,.auth-emblem {
+  background:linear-gradient(145deg,#f5dfad 0%,#d2a64e 58%,#a9782b 100%);
+  border-color:#d6b36d;
+  box-shadow:inset 0 1px 2px #fff9,0 5px 14px rgba(117,79,24,.16);
+}
+.panel {
+  border-color:#e1d1b5;
+  background:rgba(255,251,243,.97);
+  box-shadow:0 9px 25px rgba(62,43,20,.065);
+}
+.panel-heading h2,.section-title { color:#34251a; }
+.kicker,.panel-heading .kicker { color:#98702d; }
+.metric-card {
+  border-color:#dfcda8;
+  background:linear-gradient(145deg,#fffdf7,#f7edda);
+}
+.metric-card strong { color:#332316; }
+.btn-primary {
+  background:linear-gradient(105deg,#941d27 0%,#b52e35 58%,#c13c3b 100%);
+  box-shadow:0 8px 18px rgba(143,32,38,.22);
+}
+.btn-soft {
+  background:linear-gradient(135deg,#f8edcf,#ead5a8);
+  border-color:#d8bd83;
+  color:#6f4c17;
+}
+.user-chip {
+  background:#f1e2c2;
+  border-color:#d8bd83;
+  color:#65471c;
+}
+.worker-card,.auth-card {
+  border-color:#dfcda9;
+  box-shadow:0 15px 38px rgba(66,45,20,.09);
+}
+input:focus,select:focus,textarea:focus {
+  border-color:#b68a38;
+  box-shadow:0 0 0 3px rgba(190,146,58,.17);
+}
+@media (max-width:760px) {
+  .hero { box-shadow:0 12px 28px rgba(69,34,20,.17); }
+  .hero:before { bottom:-83%; height:130%; }
+  .ambient { filter:blur(64px); }
+}
+@media (prefers-reduced-motion:reduce) {
+  .ambient,.hero:before,.hero:after { animation:none!important; }
+}
