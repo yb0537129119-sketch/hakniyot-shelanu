@@ -50,7 +50,7 @@ function renderApp(){
   const all=state.user.role==="owner";
   $("branchSelect").disabled=state.user.role!=="owner"&&state.branches.length<=1;
   $("copyWeekBtn").disabled=!state.branch;
-  renderBranchTabs();renderBranchChoices();renderEmployees();renderEmployeeSelects();renderSchedule();renderWarnings();renderConfirmations();renderDashboard();renderLeaveRequests();renderAttendance();renderAudit();
+  renderBranchTabs();renderBranchChoices();renderEmployees();renderEmployeeSelects();renderSchedule();renderWarnings();renderConfirmations();renderDashboard();renderLeaveRequests();renderAudit();
   if(all)loadManagers().catch(()=>{});
 }
 function selectManagerBranch(branchId){
@@ -284,18 +284,16 @@ function renderDashboard(){
   const confirmed=new Set(state.confirmations.filter(c=>c.week_start===state.weekStart&&c.status==="confirmed").map(c=>c.employee_id));
   const pendingConfirm=employees.filter(e=>!confirmed.has(e.id)).length;
   const pendingLeave=state.leaveRequests.filter(r=>r.status==="pending").length;
-  const pendingAttendance=state.attendance.filter(a=>(!state.branch||a.branch_id===state.branch)&&a.status!=="approved"&&a.clock_out).length;
   const warnings=computeWarnings();
   $("dashboardGreeting").textContent="שלום "+(state.user?.name||"")+" · תמונת מצב";
   $("dashboardSubheading").textContent="שבוע "+niceDate(state.weekStart,{day:"numeric",month:"long"})+" עד "+niceDate(weekEnd,{day:"numeric",month:"long"})+" · "+(state.branch?branchLabel(state.branch):"כל הסניפים");
   $("dashboardDate").textContent=niceDate(today,{weekday:"long",day:"numeric",month:"long"});
-  const cards=[{label:"משמרות היום",value:todayShifts.length,note:"שיבוצים להיום",icon:"◷"},{label:"אישורים חסרים",value:pendingConfirm,note:"עובדים שטרם אישרו",icon:"✓"},{label:"בקשות חופשה",value:pendingLeave,note:"ממתינות להחלטת מנהל",icon:"⌂"},{label:"דיווחי נוכחות",value:pendingAttendance,note:"ממתינים לבדיקה",icon:"◴"}];
+  const cards=[{label:"משמרות היום",value:todayShifts.length,note:"שיבוצים להיום",icon:"◷"},{label:"אישורים חסרים",value:pendingConfirm,note:"עובדים שטרם אישרו",icon:"✓"},{label:"בקשות חופשה",value:pendingLeave,note:"ממתינות להחלטת מנהל",icon:"⌂"}];
   $("dashboardCards").innerHTML=cards.map(c=>'<article class="dashboard-stat"><span class="dashboard-stat-icon">'+c.icon+'</span><div><small>'+c.label+'</small><strong>'+c.value+'</strong><span>'+c.note+'</span></div></article>').join("");
   const actions=[];
   if(warnings.length)actions.push({tone:"warning",title:warnings.length+" התראות שיבוץ",text:"בדיקת שעות, זמינות וכיסוי משמרות",target:"alertsList",button:"פתיחת התראות"});
   if(pendingConfirm)actions.push({tone:"neutral",title:pendingConfirm+" עובדים טרם אישרו",text:"מעקב אחרי אישורי הסידור השבועי",target:"confirmationsList",button:"מעקב אישורים"});
   if(pendingLeave)actions.push({tone:"warning",title:pendingLeave+" בקשות חופשה ממתינות",text:"נדרשת החלטת מנהל",target:"leaveRequestsList",button:"טיפול בבקשות"});
-  if(pendingAttendance)actions.push({tone:"neutral",title:pendingAttendance+" דיווחי שעות לבדיקה",text:"אישור או סימון לבדיקה נוספת",target:"attendanceList",button:"בדיקת נוכחות"});
   if(!actions.length)actions.push({tone:"success",title:"הכול מעודכן",text:"אין כרגע פעולות דחופות במרכז הבקרה.",target:"schedule",button:"צפייה בסידור"});
   $("dashboardActions").innerHTML=actions.map(a=>'<article class="dashboard-action '+a.tone+'"><span class="dashboard-action-mark"></span><div><strong>'+esc(a.title)+'</strong><small>'+esc(a.text)+'</small></div><button type="button" class="mini-btn dashboard-jump" data-target="'+esc(a.target)+'">'+esc(a.button)+'</button></article>').join("");
   const branchIds=state.branch?[state.branch]:state.branches.map(b=>b.id);
