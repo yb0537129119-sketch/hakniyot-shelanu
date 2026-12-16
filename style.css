@@ -1668,3 +1668,30 @@ body:has(#passwordShell:not([hidden])) .ambient{opacity:.16;filter:blur(90px)}
   background:#100f0d;
 }
 @media(max-width:600px){.auth-logo-image{width:108px;height:108px}}
+
+
+/* Assignment form: directly below the weekly schedule, with fields aligned side by side */
+.assignment-panel { margin-top: 0; }
+.assignment-panel .form-stack {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: end;
+  gap: 14px;
+}
+.assignment-panel .form-stack > label,
+.assignment-panel .form-stack > #assignmentTimes { min-width: 0; }
+.assignment-panel .form-stack > #assignmentTimes { align-self: end; }
+.assignment-panel .form-stack > #assignmentNotes { grid-column: span 2; }
+.assignment-panel .form-stack > button,
+.assignment-panel .form-stack > #assignmentError { grid-column: 1 / -1; }
+@media (max-width: 760px) {
+  .assignment-panel .form-stack { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .assignment-panel .form-stack > #assignmentNotes { grid-column: 1 / -1; }
+  .assignment-panel .form-stack > button,
+  .assignment-panel .form-stack > #assignmentError { grid-column: 1 / -1; }
+}
+@media (max-width: 390px) {
+  .assignment-panel .form-stack { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+  .assignment-panel .compact input,
+  .assignment-panel .compact select { min-width: 0; font-size: 11px; padding: 9px 7px; }
+}
