@@ -1652,3 +1652,19 @@ body:has(#passwordShell:not([hidden])) .ambient{opacity:.16;filter:blur(90px)}
 @media(prefers-reduced-motion:reduce){
   .auth-card{animation:none!important}
 }
+
+
+/* Official Bereshit logo supplied by the user */
+.brand-mark-image{
+  width:48px;height:48px;object-fit:cover;object-position:center;
+  border-radius:12px;border:1px solid rgba(190,157,100,.45);
+  box-shadow:0 4px 12px rgba(24,18,13,.16);
+}
+.auth-logo-image{
+  display:block;width:116px;height:116px;margin:0 auto 20px;
+  object-fit:cover;object-position:center;border-radius:18px;
+  border:1px solid #b99a61;
+  box-shadow:0 9px 25px rgba(27,20,15,.17);
+  background:#100f0d;
+}
+@media(max-width:600px){.auth-logo-image{width:108px;height:108px}}
