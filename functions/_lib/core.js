@@ -27,13 +27,15 @@ export function cookieValue(req,name){for(const part of (req.headers.get("Cookie
 export const sessionCookie=t=>"bc_session="+t+"; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=1209600";
 export const clearSessionCookie=()=>"bc_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0";
 export function checkSameOrigin(req){const o=req.headers.get("Origin");if(o&&o!==new URL(req.url).origin)throw Error("בקשה ממקור לא מורשה")}
-const schemaCache = new WeakMap();
+// Cache only completed initialization, never an in-flight Promise.
+// Cloudflare may reuse an isolate across requests; awaiting a Promise created
+// by a previous request can trigger handle_cross_request_promise_resolution.
+const schemaCache = new WeakSet();
 export async function ensureSchema(env){
  if(!env.DB)throw Error("חיבור D1 בשם DB לא מוגדר ב-Cloudflare Pages");
  const db=env.DB;
- const cached=schemaCache.get(db);
- if(cached)return cached;
- const initialization=(async()=>{
+ if(schemaCache.has(db))return db;
+ await (async()=>{
   const sql=[
   "CREATE TABLE IF NOT EXISTS branches(id TEXT PRIMARY KEY,name TEXT NOT NULL UNIQUE,active INTEGER NOT NULL DEFAULT 1,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)",
   "CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,name TEXT NOT NULL,email TEXT NOT NULL COLLATE NOCASE UNIQUE,role TEXT NOT NULL CHECK(role IN ('owner','manager')),password_hash TEXT NOT NULL,must_change_password INTEGER NOT NULL DEFAULT 0,active INTEGER NOT NULL DEFAULT 1,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)",
@@ -76,10 +78,9 @@ export async function ensureSchema(env){
   for(const b of PILOT_BRANCHES)initialStatements.push(db.prepare("INSERT OR IGNORE INTO branches(id,name,active) VALUES(?,?,1)").bind(b.id,b.name));
   for(const b of PILOT_BRANCHES)for(const d of defaults)initialStatements.push(db.prepare("INSERT OR IGNORE INTO schedule_defaults(branch_id,weekday,slot,start_time,end_time) VALUES(?,?,?,?,?)").bind(b.id,...d));
   for(let i=0;i<initialStatements.length;i+=50)await db.batch(initialStatements.slice(i,i+50));
-  return db;
  })();
- schemaCache.set(db,initialization);
- try{return await initialization}catch(error){schemaCache.delete(db);throw error}
+ schemaCache.add(db);
+ return db;
 }
 export async function getSession(req,db){const raw=cookieValue(req,"bc_session");if(!raw)return null;const th=await sha256(raw),r=await db.prepare("SELECT u.id,u.name,u.email,u.role,u.must_change_password,s.id AS session_id FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.revoked_at IS NULL AND s.expires_at>datetime('now') AND u.active=1").bind(th).first();if(!r)return null;const a=await db.prepare("SELECT branch_id FROM user_branches WHERE user_id=?").bind(r.id).all();return{id:r.id,name:r.name,email:r.email,role:r.role,mustChangePassword:!!r.must_change_password,sessionId:r.session_id,branchIds:(a.results||[]).map(x=>x.branch_id)}}
 export async function createSession(db,userId){const token=randomToken(32),th=await sha256(token),expires=new Date(Date.now()+14*86400000).toISOString().replace("T"," ").slice(0,19);await db.prepare("INSERT INTO sessions(id,user_id,token_hash,expires_at) VALUES(?,?,?,?)").bind(randomId(),userId,th,expires).run();return token}
