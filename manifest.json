@@ -3,15 +3,15 @@
   "short_name": "משמרות בראשית",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#10090a",
-  "theme_color": "#21090d",
+  "background_color": "#f7f0e4",
+  "theme_color": "#f7f0e4",
   "lang": "he",
   "dir": "rtl",
   "icons": [
     {
-      "src": "/apple-touch-icon.png?v=bereshit-ios-20261215",
-      "sizes": "180x180",
-      "type": "image/png",
+      "src": "/icon.svg?v=bereshit-cream-logo-20261216",
+      "sizes": "any",
+      "type": "image/svg+xml",
       "purpose": "any"
     }
   ]
