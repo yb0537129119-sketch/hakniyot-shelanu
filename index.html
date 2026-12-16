@@ -120,6 +120,23 @@
             <div id="schedule" class="schedule-grid"><div class="loading">טוען סידור...</div></div>
             <div class="schedule-legend"><span><i class="dot morning"></i>בוקר</span><span><i class="dot evening"></i>ערב</span><span><i class="dot late"></i>ערב מאוחר</span><span><i class="dot off"></i>חופש</span></div>
           </section>
+
+          <section class="panel assignment-panel">
+            <div class="panel-heading"><div><p class="kicker">שיבוץ משמרת</p><h2>הוספת משמרת</h2></div><span class="panel-icon">＋</span></div>
+            <form id="assignmentForm" class="form-stack compact">
+              <label>סניף<select id="assignmentBranch" required></select></label>
+              <label>עובד<select id="assignmentEmployee" required></select></label>
+              <label>תאריך<input id="assignmentDate" type="date" required></label>
+              <label>סוג משמרת<select id="assignmentSlot"><option value="morning">בוקר</option><option value="evening">ערב</option><option value="late">ערב מאוחר</option><option value="off">חופש - יום מלא</option></select></label>
+              <div id="assignmentTimes" class="time-pair">
+                <label>התחלה<input id="assignmentStart" type="time" value="09:00"></label>
+                <label>סיום<input id="assignmentEnd" type="time" value="17:00"></label>
+              </div>
+              <label>הערה<input id="assignmentNotes" maxlength="500" placeholder="לא חובה"></label>
+              <button class="btn btn-primary full" type="submit">שמירת משמרת</button>
+              <p id="assignmentError" class="form-error" role="alert"></p>
+            </form>
+          </section>
           <details class="panel manager-accordion alerts-accordion">
             <summary class="panel-heading manager-accordion-toggle">
               <div><p class="kicker">בדיקת סידור</p><h2>התראות ובקרת שיבוץ</h2><span class="manager-accordion-hint">פתיחת פירוט התראות לפי צורך</span></div>
@@ -138,22 +155,6 @@
         </div>
 
         <aside class="side-column">
-          <section class="panel">
-            <div class="panel-heading"><div><p class="kicker">שיבוץ משמרת</p><h2>הוספת משמרת</h2></div><span class="panel-icon">＋</span></div>
-            <form id="assignmentForm" class="form-stack compact">
-              <label>סניף<select id="assignmentBranch" required></select></label>
-              <label>עובד<select id="assignmentEmployee" required></select></label>
-              <label>תאריך<input id="assignmentDate" type="date" required></label>
-              <label>סוג משמרת<select id="assignmentSlot"><option value="morning">בוקר</option><option value="evening">ערב</option><option value="late">ערב מאוחר</option><option value="off">חופש - יום מלא</option></select></label>
-              <div id="assignmentTimes" class="time-pair">
-                <label>התחלה<input id="assignmentStart" type="time" value="09:00"></label>
-                <label>סיום<input id="assignmentEnd" type="time" value="17:00"></label>
-              </div>
-              <label>הערה<input id="assignmentNotes" maxlength="500" placeholder="לא חובה"></label>
-              <button class="btn btn-primary full" type="submit">שמירת משמרת</button>
-              <p id="assignmentError" class="form-error" role="alert"></p>
-            </form>
-          </section>
 
           <details class="panel employee-directory">
             <summary class="panel-heading employee-directory-toggle">
