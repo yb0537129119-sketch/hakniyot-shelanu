@@ -1,27 +1,29 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="בראשית בית קלייה">
 <defs>
- <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#31090d"/><stop offset=".52" stop-color="#170609"/><stop offset="1" stop-color="#050506"/></linearGradient>
- <linearGradient id="red" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff5258"/><stop offset=".5" stop-color="#c51e2b"/><stop offset="1" stop-color="#74101c"/></linearGradient>
- <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff0c7"/><stop offset=".5" stop-color="#e2bd70"/><stop offset="1" stop-color="#9b6927"/></linearGradient>
- <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="9"/></filter>
+ <linearGradient id="cream" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fffaf0"/><stop offset="1" stop-color="#efe3cc"/></linearGradient>
+ <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#e7c98e"/><stop offset="1" stop-color="#a97936"/></linearGradient>
 </defs>
-<rect width="512" height="512" rx="112" fill="url(#bg)"/>
-<rect x="24" y="24" width="464" height="464" rx="94" fill="none" stroke="url(#red)" stroke-width="7"/>
-<rect x="38" y="38" width="436" height="436" rx="82" fill="none" stroke="#fff" stroke-opacity=".12" stroke-width="2"/>
-<ellipse cx="256" cy="235" rx="180" ry="170" fill="#d41e2b" opacity=".14" filter="url(#shadow)"/>
-<!-- calendar -->
-<rect x="116" y="92" width="280" height="250" rx="38" fill="#09090a" stroke="url(#gold)" stroke-width="10"/>
-<path d="M116 132q0-40 38-40h204q38 0 38 40v42H116z" fill="url(#red)"/>
-<path d="M184 77v50M328 77v50" stroke="url(#gold)" stroke-width="18" stroke-linecap="round"/>
-<g fill="#f6ead2" opacity=".88">
- <rect x="151" y="199" width="49" height="42" rx="9"/><rect x="220" y="199" width="49" height="42" rx="9"/><rect x="289" y="199" width="49" height="42" rx="9"/>
- <rect x="151" y="258" width="49" height="42" rx="9"/><rect x="289" y="258" width="49" height="42" rx="9"/>
+<rect width="512" height="512" rx="96" fill="url(#cream)"/>
+<rect x="16" y="16" width="480" height="480" rx="82" fill="none" stroke="url(#gold)" stroke-width="5"/>
+<rect x="25" y="25" width="462" height="462" rx="74" fill="none" stroke="#c49a5a" stroke-opacity=".22" stroke-width="1.5"/>
+<g fill="none" stroke="#c99e62" stroke-width="3" opacity=".36" stroke-linecap="round">
+ <path d="M50 98q26-38 52 0-26 38-52 0zm10 0q16-18 32 0M410 90q25-35 50 0-25 35-50 0zm10 0q15-17 30 0"/>
+ <path d="M44 408q27-38 54 0-27 38-54 0zm12 0q15-18 30 0M414 410q25-35 50 0-25 35-50 0z"/>
+ <path d="M38 250q24-32 48 0-24 32-48 0zm378 0q24-32 48 0-24 32-48 0z"/>
 </g>
-<rect x="220" y="258" width="49" height="42" rx="9" fill="url(#red)" stroke="#fff0d0" stroke-width="2"/>
-<path d="m229 278 12 12 23-27" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
-<!-- people motif -->
-<circle cx="379" cy="286" r="28" fill="url(#gold)" stroke="#16090a" stroke-width="8"/>
-<path d="M332 347q4-42 47-42t47 42v13H332z" fill="url(#gold)" stroke="#16090a" stroke-width="8" stroke-linejoin="round"/>
-<!-- Hebrew brand mark -->
-<text x="256" y="435" text-anchor="middle" font-family="Arial,sans-serif" font-size="76" font-weight="900" fill="url(#gold)">ב</text>
+<g fill="none" stroke="#171513" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">
+ <path d="M256 245v-92m0 46-47-54m47 35 47-55m-47 90-73-8m73 8 73-8m-73 40-51 38m51-38 51 38"/>
+ <path d="M256 244c-1 24-14 38-30 52m30-52c1 24 14 38 30 52"/>
+</g>
+<g fill="#171513">
+ <ellipse cx="207" cy="143" rx="11" ry="20" transform="rotate(-40 207 143)"/>
+ <ellipse cx="304" cy="132" rx="11" ry="20" transform="rotate(40 304 132)"/>
+ <ellipse cx="183" cy="228" rx="11" ry="20" transform="rotate(-78 183 228)"/>
+ <ellipse cx="329" cy="228" rx="11" ry="20" transform="rotate(78 329 228)"/>
+ <circle cx="256" cy="130" r="7"/><circle cx="228" cy="113" r="6"/><circle cx="284" cy="112" r="6"/>
+</g>
+<text x="256" y="365" text-anchor="middle" direction="rtl" unicode-bidi="bidi-override" font-family="Arial,sans-serif" font-size="76" font-weight="700" letter-spacing="1" fill="#171513">בראשית</text>
+<path d="M112 394h44m200 0h44" stroke="url(#gold)" stroke-width="4" stroke-linecap="round"/>
+<path d="M156 378h200l-12 30H168z" fill="#b51f2e"/>
+<text x="256" y="401" text-anchor="middle" direction="rtl" unicode-bidi="bidi-override" font-family="Arial,sans-serif" font-size="25" font-weight="700" fill="#fffaf0">בית קלייה</text>
 </svg>
