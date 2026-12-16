@@ -1649,18 +1649,3 @@ input:focus,select:focus,textarea:focus{border-color:#c51f2b;box-shadow:0 0 0 3p
 @media(prefers-reduced-motion:reduce){
  .hero:before,.auth-shell:before,.auth-shell:after{animation:none!important}
 }
-
-
-/* Improve readability on dark day accordion headers: brand red typography. */
-.day-card-heading,
-.day-card-heading strong,
-.day-card-heading span,
-.day-card-heading small,
-.day-card-heading time {
-  color:#ff454d !important;
-  text-shadow:0 1px 1px rgba(0,0,0,.22);
-}
-.day-card-heading .muted,
-.day-card-heading small { color:#ff8588 !important; }
-.day-card-heading .btn,
-.day-card-heading button { color:#8f1720 !important; }
