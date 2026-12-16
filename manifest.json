@@ -9,9 +9,9 @@
   "dir": "rtl",
   "icons": [
     {
-      "src": "/icon.svg?v=bereshit-cream-logo-fix-20261216",
-      "sizes": "any",
-      "type": "image/svg+xml",
+      "src": "/bereshit-app-icon.jpg?v=20261216",
+      "sizes": "256x256",
+      "type": "image/jpeg",
       "purpose": "any"
     }
   ]
