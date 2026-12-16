@@ -1524,3 +1524,131 @@ main:not(:has(.auth-shell)) .dashboard-stat:nth-child(4){animation-delay:.18s}
   main:not(:has(.auth-shell)) .worker-card{animation:none!important}
   .panel,.metric-card,.dashboard-stat,.branch-picker-card,.worker-card,.manager-request,.day-card,.employee-card,.manager-row,.btn,.brand-mark{transition:none!important}
 }
+
+
+/* Login redesign — refined Bereshit identity, spacious and mobile-first. */
+body:has(#authShell:not([hidden])) .topbar,
+body:has(#passwordShell:not([hidden])) .topbar{display:none}
+body:has(#authShell:not([hidden])),
+body:has(#passwordShell:not([hidden])){
+  background:
+    radial-gradient(ellipse at 50% 4%,rgba(202,166,94,.20),transparent 36%),
+    radial-gradient(ellipse at 8% 82%,rgba(164,42,48,.07),transparent 28%),
+    linear-gradient(145deg,#f8f4eb 0%,#f1e9dc 58%,#f7f1e7 100%);
+}
+body:has(#authShell:not([hidden])) .ambient,
+body:has(#passwordShell:not([hidden])) .ambient{opacity:.16;filter:blur(90px)}
+.auth-shell{
+  width:min(100%,560px);
+  min-height:100svh;
+  margin:0 auto;
+  padding:clamp(28px,7vh,76px) 20px 34px;
+  justify-content:center;
+  gap:18px;
+  overflow:visible;
+}
+.auth-shell:before{
+  left:-30%;right:-30%;bottom:-80px;height:210px;
+  border-radius:50%;
+  background:radial-gradient(ellipse at 50% 0%,rgba(196,161,90,.18),transparent 68%);
+  animation:none;
+}
+.auth-shell:after{
+  width:290px;top:7%;opacity:.55;
+  background:radial-gradient(circle,rgba(215,190,145,.22),transparent 70%);
+  animation:none;
+}
+.auth-brandline{
+  order:0;margin:0 0 2px;gap:13px;
+  color:#8b7045;font-size:10px;font-weight:800;
+  letter-spacing:2.5px;
+}
+.gold-line{width:38px;height:1px;animation:none;background:#c7a96e}
+.auth-card{
+  order:1;width:100%;max-width:490px;
+  padding:clamp(26px,5vw,42px);
+  border:1px solid #ddcfb5;border-radius:26px;
+  background:rgba(255,253,248,.94);
+  box-shadow:0 24px 65px rgba(55,42,25,.10),0 1px 0 #fff inset;
+  animation:loginCardIn .65s cubic-bezier(.2,.75,.25,1) both;
+  text-align:right;
+}
+.auth-card:before{
+  left:0;right:0;top:0;height:3px;opacity:1;
+  background:linear-gradient(90deg,#a32630 0%,#c4a15a 48%,#e7d8b8 100%);
+}
+.auth-emblem{
+  width:66px;height:66px;margin:0 auto 20px;
+  border-radius:21px;font-size:30px;
+  color:#fffaf0;
+  background:linear-gradient(145deg,#302722,#171412);
+  border:1px solid #b99455;
+  box-shadow:0 9px 22px rgba(36,27,20,.17),inset 0 1px 0 rgba(255,255,255,.18);
+  animation:none;
+}
+.auth-emblem:after{display:none}
+.auth-card .kicker{
+  margin:0 0 9px;text-align:center;
+  color:#a12a32;font-size:10px;letter-spacing:3px;
+}
+.auth-card h1{
+  margin:0;text-align:center;
+  color:#27211c;font-size:clamp(27px,5vw,34px);
+  letter-spacing:-.8px;line-height:1.2;
+}
+.auth-card>.muted{
+  margin:10px 0 30px;text-align:center;
+  color:#817568;font-size:14px;
+}
+.auth-card .form-stack{gap:17px}
+.auth-card .form-stack label{
+  gap:8px;color:#55483a;font-size:12px;font-weight:800;
+}
+.auth-card .form-stack input{
+  min-height:56px;padding:14px 16px;
+  border:1px solid #ded4c3;border-radius:14px;
+  background:#fffefa;color:#29231e;font-size:15px;
+  box-shadow:0 2px 5px rgba(48,37,25,.025);
+  transition:border-color .2s,box-shadow .2s,background .2s;
+}
+.auth-card .form-stack input::placeholder{color:#b1a99d}
+.auth-card .form-stack input:focus{
+  border-color:#b58a43;background:#fff;
+  box-shadow:0 0 0 4px rgba(181,138,67,.13);
+}
+.auth-card .btn-primary{
+  min-height:56px;margin-top:3px;
+  border:1px solid #941d27;border-radius:14px;
+  background:linear-gradient(110deg,#8f1e28,#b62d37);
+  color:#fffaf3;font-size:14px;font-weight:900;
+  box-shadow:0 10px 22px rgba(143,30,40,.18);
+}
+.auth-card .btn-primary span{font-size:18px;transition:transform .2s}
+.auth-card .btn-primary:hover span{transform:translateX(-4px)}
+.auth-card .form-error{margin-top:0;text-align:center}
+.auth-foot{
+  order:2;margin:0;text-align:center;
+  color:#938575;font-size:11px;letter-spacing:.2px;
+}
+@keyframes loginCardIn{
+  from{opacity:0;transform:translateY(18px) scale(.985)}
+  to{opacity:1;transform:translateY(0) scale(1)}
+}
+@media(max-width:600px){
+  .auth-shell{padding:clamp(24px,7vh,58px) 17px 28px;gap:15px}
+  .auth-card{padding:30px 23px 27px;border-radius:23px}
+  .auth-card>.muted{margin-bottom:25px}
+  .auth-card .form-stack{gap:15px}
+  .auth-card .form-stack input{min-height:55px}
+  .auth-card .btn-primary{min-height:56px}
+  .auth-brandline{font-size:9px;letter-spacing:2px}
+}
+@media(max-height:700px){
+  .auth-shell{padding-top:20px;padding-bottom:20px}
+  .auth-card{padding-top:25px;padding-bottom:23px}
+  .auth-emblem{width:56px;height:56px;margin-bottom:14px}
+  .auth-card>.muted{margin-bottom:20px}
+}
+@media(prefers-reduced-motion:reduce){
+  .auth-card{animation:none!important}
+}
