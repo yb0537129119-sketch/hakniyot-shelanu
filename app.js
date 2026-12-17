@@ -54,7 +54,7 @@ function renderApp(){
   if(all)loadManagers().catch(()=>{});
 }
 function selectManagerBranch(branchId){
-  if(!branchId||!state.branches.some(b=>b.id===branchId))return;
+  if(branchId!==""&&!state.branches.some(b=>b.id===branchId))return;
   state.branch=branchId;
   $("branchSelect").value=branchId;
   loadData().catch(e=>alert(e.message));
@@ -80,7 +80,6 @@ function renderBranchTabs(){
   $("branchTabs").innerHTML=options.map(b=>'<button type="button" class="branch-tab '+(state.branch===b.id?"active":"")+'" data-branch="'+esc(b.id)+'">'+esc(b.name)+'</button>').join("");
   document.querySelectorAll(".branch-tab").forEach(btn=>btn.onclick=()=>{
     if(state.branch===btn.dataset.branch)return;
-    if(!btn.dataset.branch)return;
     selectManagerBranch(btn.dataset.branch);
   });
 }
