@@ -19,6 +19,18 @@ function actualMinutes(record){
 async function request(url,body){const r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},cache:"no-store",body:JSON.stringify(body)});const data=await r.json().catch(()=>({error:"השרת החזיר תשובה לא תקינה"}));if(!r.ok)throw new Error(data.error||"הפעולה נכשלה");return data}
 const api=body=>request("/api/shifts",body);
 const auth=body=>request("/api/auth",body);
+let autoRefreshTimer=null,autoRefreshInFlight=false;
+function startAutoRefresh(){
+  if(autoRefreshTimer)clearInterval(autoRefreshTimer);
+  autoRefreshTimer=setInterval(async()=>{
+    if(!state.user||$("appShell").hidden||document.visibilityState!=="visible"||autoRefreshInFlight)return;
+    const active=document.activeElement;
+    if(active&&(/^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName)||active.isContentEditable))return;
+    autoRefreshInFlight=true;
+    try{await loadData()}catch(error){console.warn("רענון אוטומטי נכשל:",error)}
+    finally{autoRefreshInFlight=false}
+  },30000);
+}
 function showOnly(id){["authShell","passwordShell","appShell","workerShell"].forEach(x=>$(x).hidden=x!==id)}
 function setError(id,text){$(id).textContent=text||""}
 function fillBranches(){const owner=state.user?.role==="owner";const current=state.branch;let html='<option value="">'+(owner?"כל הסניפים":"כל הסניפים שלי")+'</option>';html+=state.branches.map(b=>'<option value="'+esc(b.id)+'">'+esc(b.name)+'</option>').join("");$("branchSelect").innerHTML=html;$("branchSelect").value=current||""}
@@ -875,7 +887,7 @@ function preparePrintBoard(){
 }
 async function afterLogin(){
   if(state.user.mustChangePassword){showOnly("passwordShell");return}
-  await loadData();showOnly("appShell");
+  await loadData();showOnly("appShell");startAutoRefresh();
 }
 async function initAuth(){
   const worker=new URLSearchParams(location.search).get("worker");
