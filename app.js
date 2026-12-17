@@ -44,7 +44,7 @@ function defaultFor(date,slot,branchId){const weekday=parseDate(date).getDay();r
 function timeDefaults(date,slot,branchId){const d=defaultFor(date,slot,branchId);return d?{start:d.start_time,end:d.end_time}:{start:"09:00",end:"17:00"}}
 function renderApp(){
   $("userChip").textContent=(state.user.role==="owner"?"בעל הרשת":"מנהל סניף")+" · "+state.user.name;
-  $("userChip").hidden=false;$("logoutBtn").hidden=false;
+  $("userChip").hidden=false;$("logoutBtn").hidden=false;refreshPushButton();
   $("weekDate").value=state.weekStart;
   $("managerPanel").hidden=state.user.role!=="owner";
   const all=state.user.role==="owner";
@@ -413,11 +413,88 @@ async function markEmployeeSent(){
   const b=branches.some(x=>x.id===state.branch)?state.branch:(branches[0]?.id);
   if(b)try{await api({action:"markSent",employeeId:state.currentEmployee.id,weekStart:week,branchId:b});const old=state.confirmations.find(x=>x.employee_id===state.currentEmployee.id&&x.week_start===week);if(old)old.status=old.status==="confirmed"?"confirmed":"sent";else state.confirmations.push({employee_id:state.currentEmployee.id,employee_name:state.currentEmployee.name,week_start:week,status:"sent",note:""});renderConfirmations()}catch{}
 }
+
+function pushBase64UrlToBytes(value){
+  const padding="=".repeat((4-value.length%4)%4);
+  const base64=(value+padding).replace(/-/g,"+").replace(/_/g,"/");
+  const raw=atob(base64);
+  return Uint8Array.from(raw,c=>c.charCodeAt(0));
+}
+async function refreshPushButton(){
+  const btn=$("pushEnableBtn");
+  if(!btn||!state.user)return;
+  btn.hidden=false;
+  if(!("serviceWorker" in navigator)||!("PushManager" in window)||!("Notification" in window)){
+    btn.textContent="התראות לא נתמכות";
+    btn.disabled=true;
+    btn.title="יש לפתוח את האתר כאפליקציה ממסך הבית במכשיר נתמך.";
+    return;
+  }
+  if(Notification.permission==="denied"){
+    btn.textContent="ההתראות חסומות";
+    btn.disabled=true;
+    btn.title="יש לאפשר התראות בהגדרות המכשיר.";
+    return;
+  }
+  try{
+    await navigator.serviceWorker.register("/sw.js");
+    const registration=await navigator.serviceWorker.ready;
+    const subscription=await registration.pushManager.getSubscription();
+    btn.textContent=subscription?"התראות פעילות":"הפעלת התראות";
+    btn.disabled=false;
+    btn.title=subscription?"ההתראות פעילות במכשיר הזה.":"לחץ כדי לקבל התראה כשעובד מאשר משמרת.";
+  }catch{
+    btn.textContent="הפעלת התראות";
+    btn.disabled=false;
+    btn.title="לחץ להפעלת התראות.";
+  }
+}
+async function enablePushNotifications(){
+  const btn=$("pushEnableBtn");
+  if(!("serviceWorker" in navigator)||!("PushManager" in window)||!("Notification" in window)){
+    alert("ההתראות אינן נתמכות בדפדפן הזה. באייפון יש לפתוח את האתר מהאייקון במסך הבית.");
+    return;
+  }
+  if(Notification.permission==="denied"){
+    alert("ההתראות חסומות בהגדרות המכשיר. יש לאפשר התראות עבור בראשית דרך הגדרות iPhone.");
+    return;
+  }
+  const oldText=btn.textContent;
+  btn.disabled=true;
+  btn.textContent="מפעיל התראות...";
+  try{
+    const permission=await Notification.requestPermission();
+    if(permission!=="granted")throw new Error("לא אושרה הרשאה לקבלת התראות.");
+    await navigator.serviceWorker.register("/sw.js");
+    const registration=await navigator.serviceWorker.ready;
+    const keyResponse=await fetch("/api/push",{cache:"no-store"});
+    const keyData=await keyResponse.json().catch(()=>({}));
+    if(!keyResponse.ok||!keyData.publicKey)throw new Error(keyData.error||"לא ניתן להכין את שירות ההתראות.");
+    let subscription=await registration.pushManager.getSubscription();
+    if(!subscription){
+      subscription=await registration.pushManager.subscribe({
+        userVisibleOnly:true,
+        applicationServerKey:pushBase64UrlToBytes(keyData.publicKey)
+      });
+    }
+    await request("/api/push",{action:"subscribe",subscription:subscription.toJSON()});
+    btn.textContent="התראות פעילות";
+    btn.title="ההתראות פעילות במכשיר הזה.";
+    alert("ההתראות הופעלו בהצלחה במכשיר הזה.");
+  }catch(error){
+    btn.textContent=oldText;
+    alert(error?.message||"הפעלת ההתראות נכשלה. נסה שוב.");
+  }finally{
+    btn.disabled=false;
+  }
+}
+
 function attachEvents(){
   $("loginForm").onsubmit=async e=>{e.preventDefault();setError("loginError","");try{const d=await auth({action:"login",email:$("loginEmail").value,password:$("loginPassword").value});state.user=d.user;await afterLogin()}catch(x){setError("loginError",x.message)}};
   $("setupForm").onsubmit=async e=>{e.preventDefault();setError("setupError","");try{const d=await auth({action:"setup",setupSecret:$("setupSecret").value,name:$("ownerName").value,email:$("ownerEmail").value,password:$("ownerPassword").value});state.user=d.user;await afterLogin()}catch(x){setError("setupError",x.message)}};
   $("changePasswordForm").onsubmit=async e=>{e.preventDefault();setError("passwordError","");if($("newPassword").value!==$("confirmPassword").value){setError("passwordError","הסיסמאות החדשות אינן תואמות.");return}try{await auth({action:"changePassword",currentPassword:$("currentPassword").value,newPassword:$("newPassword").value});state.user.mustChangePassword=false;await loadData();showOnly("appShell")}catch(x){setError("passwordError",x.message)}};
   $("logoutBtn").onclick=async()=>{try{await auth({action:"logout"})}catch{}location.href="/"};
+  $("pushEnableBtn").onclick=enablePushNotifications;
   $("refreshBtn").onclick=()=>loadData().catch(e=>alert(e.message));
   $("matrixViewBtn").onclick=()=>{state.scheduleView="table";setScheduleView("table")};
   $("dayViewBtn").onclick=()=>{state.scheduleView="day";setScheduleView("day")};
