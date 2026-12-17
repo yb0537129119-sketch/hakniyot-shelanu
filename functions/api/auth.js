@@ -111,8 +111,11 @@ export async function onRequestPost({request,env}) {
           await db.prepare("INSERT INTO users(id,name,email,role,password_hash,must_change_password) VALUES(?,?,?,'manager',?,0)")
             .bind(managerId,"מנהל/ת "+branch.name,username,passwordHash).run();
         }
-        await db.prepare("INSERT INTO user_branches(user_id,branch_id) VALUES(?,?)").bind(managerId,branch.id).run();
-        await audit(db,"user",user.id,branch.id,"manager.credentials.generate","user",managerId,null,{username,branch_id:branch.id});
+        const managerBranchIds=branch.id==="beitar-b"?["beitar-a","beitar-b"]:[branch.id];
+        for(const managerBranchId of managerBranchIds) {
+          await db.prepare("INSERT OR IGNORE INTO user_branches(user_id,branch_id) VALUES(?,?)").bind(managerId,managerBranchId).run();
+        }
+        await audit(db,"user",user.id,branch.id,"manager.credentials.generate","user",managerId,null,{username,branch_ids:managerBranchIds});
         credentials.push({branchId:branch.id,branchName:branch.name,username,password});
       }
       return json({ok:true,credentials,warning:"הסיסמאות מוצגות כעת פעם אחת. יש לשמור את הרשימה במקום מאובטח."});
