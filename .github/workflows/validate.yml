@@ -19,6 +19,9 @@ jobs:
           node --input-type=module --check < functions/_lib/core.js
           node --input-type=module --check < functions/api/auth.js
           node --input-type=module --check < functions/api/shifts.js
+          node --input-type=module --check < functions/api/push.js
+          node --input-type=module --check < functions/_lib/webpush.js
+          node --check sw.js
       - name: Check HTML references, accessibility basics and app icons
         run: |
           python - <<'PY'
@@ -27,6 +30,9 @@ jobs:
           js = pathlib.Path("app.js").read_text()
           api = pathlib.Path("functions/api/shifts.js").read_text()
           core = pathlib.Path("functions/_lib/core.js").read_text()
+          push_api = pathlib.Path("functions/api/push.js").read_text()
+          webpush = pathlib.Path("functions/_lib/webpush.js").read_text()
+          service_worker = pathlib.Path("sw.js").read_text()
           backup = pathlib.Path(".github/workflows/d1-backup.yml").read_text()
           ids_list = re.findall(r'\bid="([^"]+)"', html)
           ids = set(ids_list)
@@ -59,15 +65,21 @@ jobs:
           width, height = struct.unpack(">II", data[16:24])
           if (width, height) != (180, 180):
               raise SystemExit(f"Apple touch icon must be 180x180, found {width}x{height}")
-          required_app = ["renderDashboard", "renderLeaveRequests", "renderAttendance", "employeeClock", "employeeLeaveRequest"]
+          required_app = ["renderDashboard", "renderLeaveRequests", "employeeClock", "employeeLeaveRequest", "enablePushNotifications"]
           required_api = ["employeeClock", "employeeLeaveRequest", "reviewLeaveRequest", "verifyAttendance", "hasOverlappingAssignment"]
-          required_schema = ["CREATE TABLE IF NOT EXISTS leave_requests", "CREATE TABLE IF NOT EXISTS attendance_records"]
+          required_schema = ["CREATE TABLE IF NOT EXISTS leave_requests", "CREATE TABLE IF NOT EXISTS attendance_records", "CREATE TABLE IF NOT EXISTS push_subscriptions"]
           if any(item not in js for item in required_app):
               raise SystemExit("Missing workforce UI feature in app.js")
           if any(item not in api for item in required_api):
               raise SystemExit("Missing workforce API action")
           if any(item not in core for item in required_schema):
               raise SystemExit("Missing workforce D1 schema")
+          if "sendConfirmationPush" not in api or "employeeConfirm" not in api:
+              raise SystemExit("Shift confirmation push trigger is missing")
+          if "getVapidPublicKey" not in push_api or "sendConfirmationPush" not in webpush:
+              raise SystemExit("Push API or Web Push delivery helper is missing")
+          if "addEventListener(\"push\"" not in service_worker or "showNotification" not in service_worker:
+              raise SystemExit("Service worker push handler is missing")
           if "D1_DATABASE_ID" not in backup or "current_bookmark" not in backup:
               raise SystemExit("D1 backup workflow is incomplete")
           print("HTML IDs, Hebrew RTL metadata, app icons and workforce features are valid")
