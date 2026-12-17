@@ -78,6 +78,8 @@ export async function ensureSchema(env){
   for(const b of PILOT_BRANCHES)initialStatements.push(db.prepare("INSERT OR IGNORE INTO branches(id,name,active) VALUES(?,?,1)").bind(b.id,b.name));
   for(const b of PILOT_BRANCHES)for(const d of defaults)initialStatements.push(db.prepare("INSERT OR IGNORE INTO schedule_defaults(branch_id,weekday,slot,start_time,end_time) VALUES(?,?,?,?,?)").bind(b.id,...d));
   for(let i=0;i<initialStatements.length;i+=50)await db.batch(initialStatements.slice(i,i+50));
+  // The Beitar B branch manager also oversees Beitar A; keep this assignment idempotent.
+  await db.prepare("INSERT OR IGNORE INTO user_branches(user_id,branch_id) SELECT u.id,b.id FROM users u JOIN branches b ON b.id IN ('beitar-a','beitar-b') WHERE lower(u.email)='mgr_beitar_b' AND u.role='manager'").run();
  })();
  schemaCache.add(db);
  return db;
