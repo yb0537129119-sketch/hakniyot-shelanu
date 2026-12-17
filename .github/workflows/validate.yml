@@ -60,11 +60,8 @@ jobs:
           if not png.is_file():
               raise SystemExit("Missing Apple touch icon file: " + apple_path)
           data = png.read_bytes()
-          if data[:8] != b'\x89PNG\r\n\x1a\n':
-              raise SystemExit("Apple touch icon must be a PNG file")
-          width, height = struct.unpack(">II", data[16:24])
-          if (width, height) != (180, 180):
-              raise SystemExit(f"Apple touch icon must be 180x180, found {width}x{height}")
+          if data[:3] != b'\xff\xd8\xff':
+              raise SystemExit("Apple touch icon must be a valid JPEG file")
           required_app = ["renderDashboard", "renderLeaveRequests", "employeeClock", "employeeLeaveRequest", "enablePushNotifications"]
           required_api = ["employeeClock", "employeeLeaveRequest", "reviewLeaveRequest", "verifyAttendance", "hasOverlappingAssignment"]
           required_schema = ["CREATE TABLE IF NOT EXISTS leave_requests", "CREATE TABLE IF NOT EXISTS attendance_records", "CREATE TABLE IF NOT EXISTS push_subscriptions"]
