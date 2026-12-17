@@ -301,7 +301,7 @@ function renderDashboard(){
     const hours=working.reduce((sum,a)=>sum+hoursBetween(a.start_time,a.end_time),0),people=new Set(working.map(a=>a.employee_id)).size;
     return '<div class="dashboard-branch-row"><div><strong>'+esc(branchLabel(id))+'</strong><small>'+people+' עובדים משובצים</small></div><div><b>'+working.length+'</b><small>משמרות</small></div><div><b>'+hours.toFixed(1)+'</b><small>שעות</small></div></div>';
   }).join("")||'<div class="empty-state">אין סניפים להצגה.</div>';
-  document.querySelectorAll(".dashboard-jump").forEach(btn=>btn.onclick=()=>$(btn.dataset.target)?.scrollIntoView({behavior:"smooth",block:"center"}));
+  document.querySelectorAll(".dashboard-jump").forEach(btn=>btn.onclick=()=>{const target=$(btn.dataset.target);if(!target)return;const accordion=target.closest("details");if(accordion)accordion.open=true;target.scrollIntoView({behavior:"smooth",block:"center"});});
 }
 function formatClock(value){
   if(!value)return "—";
