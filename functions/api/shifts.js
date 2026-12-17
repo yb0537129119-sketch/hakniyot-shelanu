@@ -2,6 +2,7 @@ import {
   ensureSchema,json,fail,randomId,randomToken,sha256,getSession,checkSameOrigin,audit,
   normalizePhone,validDate,validTime,minutes,canAccessBranch,assertEmployeeBranch,isOwner
 } from "../_lib/core.js";
+import {sendConfirmationPush} from "../_lib/webpush.js";
 
 async function employeeFromToken(db,token) {
   if(!token||String(token).length<30) return null;
@@ -110,6 +111,9 @@ async function employeeAction(db,d,request) {
       .bind(worker.id,d.weekStart,status,note).run();
     const employeeBranches=await db.prepare("SELECT branch_id FROM employee_branches WHERE employee_id=?").bind(worker.id).all();
     for(const branch of employeeBranches.results||[])await audit(db,"employee",worker.id,branch.branch_id,"confirmation."+status,"confirmation",worker.id+":"+d.weekStart,old,{employee_id:worker.id,week_start:d.weekStart,status,note});
+    if(status==="confirmed"&&old?.status!=="confirmed"){
+      await sendConfirmationPush(db,worker,employeeBranches.results||[],d.weekStart,new URL(request.url).origin);
+    }
     return json({ok:true,status});
   }
   if(action==="employeeAvailability") {
