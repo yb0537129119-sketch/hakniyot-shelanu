@@ -317,15 +317,6 @@ function renderLeaveRequests(){
   document.querySelectorAll(".approveLeave").forEach(b=>b.onclick=()=>reviewLeave(b.dataset.id,"approved"));
   document.querySelectorAll(".rejectLeave").forEach(b=>b.onclick=()=>reviewLeave(b.dataset.id,"rejected"));
 }
-function renderAttendance(){
-  const rows=state.attendance||[];
-  $("attendanceList").innerHTML=rows.length?rows.map(r=>{
-    const status=r.status==="approved"?"אושר":r.status==="needs_review"?"לבדיקה":"ממתין לאישור",pending=r.status!=="approved"&&!!r.clock_out;
-    return '<article class="manager-request"><div class="manager-request-head"><strong>'+esc(r.employee_name)+'</strong><span class="status status-'+esc(r.status)+'">'+status+'</span></div><p>'+esc(r.branch_name)+' · '+esc(niceDate(r.shift_date,{day:"numeric",month:"short",year:"numeric"}))+'</p><div class="attendance-times"><span>כניסה <b>'+formatClock(r.clock_in)+'</b></span><span>יציאה <b>'+formatClock(r.clock_out)+'</b></span></div>'+(pending?'<div class="manager-request-actions"><button type="button" class="mini-btn approveAttendance" data-id="'+esc(r.id)+'">אישור דיווח</button>'+(r.status==="pending"?'<button type="button" class="mini-btn danger flagAttendance" data-id="'+esc(r.id)+'">לבדיקה</button>':"")+'</div>':!r.clock_out?'<small>העובד עדיין במשמרת.</small>':"")+'</article>';
-  }).join(""):'<div class="empty-state">אין דיווחי נוכחות בתקופה הנבחרת.</div>';
-  document.querySelectorAll(".approveAttendance").forEach(b=>b.onclick=()=>verifyAttendance(b.dataset.id,"approved"));
-  document.querySelectorAll(".flagAttendance").forEach(b=>b.onclick=()=>verifyAttendance(b.dataset.id,"needs_review"));
-}
 async function reviewLeave(id,status){
   const note=prompt(status==="approved"?"הערת מנהל (לא חובה):":"סיבת הדחייה (לא חובה):")||"";
   try{await api({action:"reviewLeaveRequest",id,status,note});await loadData()}catch(e){alert(e.message)}
