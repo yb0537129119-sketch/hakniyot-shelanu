@@ -497,26 +497,26 @@ function fillEmployeeFromContact(name,phone){
   if(phone)$("employeePhone").value=String(phone).replace(/^tel:/i,"").trim().slice(0,30);
   $("employeeName").focus();
 }
+function applyEmployeeContactFromUrl(){
+  const params=new URLSearchParams(location.search);
+  if(params.get("bereshitContact")!=="1")return;
+  const name=params.get("name")||"",phone=params.get("phone")||"";
+  history.replaceState(null,"",location.pathname+location.hash);
+  if(!name&&!phone)return;
+  fillEmployeeFromContact(name,phone);
+  $("employeeError").textContent="פרטי איש הקשר נטענו. בדוק אותם ולחץ על הוספת עובד.";
+  const form=$("employeeForm"),section=form?.closest("details");
+  if(section)section.open=true;
+  form?.scrollIntoView({behavior:"smooth",block:"center"});
+}
 async function pickEmployeeContact(){
   const contactsApi=navigator.contacts;
-  if(!contactsApi||typeof contactsApi.select!=="function"){
-    alert("כדי לבחור איש קשר ישירות באייפון, יש להפעיל פעם אחת את האפשרות Contact Picker API בהגדרות: הגדרות > אפליקציות > Safari > מתקדם > דגלי תכונות (Feature Flags) > Contact Picker API. לאחר ההפעלה סגור ופתח מחדש את בראשית.");
-    return;
+  if(contactsApi&&typeof contactsApi.select==="function"){
+    try{const available=typeof contactsApi.getProperties==="function"?await contactsApi.getProperties():["name","tel"];const properties=["name","tel"].filter(property=>available.includes(property));const contacts=await contactsApi.select(properties.length?properties:["name","tel"],{multiple:false});const contact=contacts?.[0];if(!contact)return;const name=Array.isArray(contact.name)?contact.name[0]:"";const phone=Array.isArray(contact.tel)?contact.tel[0]:"";if(!name&&!phone)throw new Error("באיש הקשר שנבחר לא מופיעים שם או מספר טלפון.");fillEmployeeFromContact(name,phone);$("employeeError").textContent="פרטי איש הקשר נטענו. בדוק אותם ולחץ על הוספת עובד.";return;}
+    catch(error){if(error?.name==="AbortError")return;alert(error?.message||"לא ניתן לפתוח את אנשי הקשר.");return;}
   }
-  try{
-    const available=typeof contactsApi.getProperties==="function"?await contactsApi.getProperties():["name","tel"];
-    const properties=["name","tel"].filter(property=>available.includes(property));
-    const contacts=await contactsApi.select(properties.length?properties:["name","tel"],{multiple:false});
-    const contact=contacts?.[0];if(!contact)return;
-    const name=Array.isArray(contact.name)?contact.name[0]:"";
-    const phone=Array.isArray(contact.tel)?contact.tel[0]:"";
-    if(!name&&!phone)throw new Error("באיש הקשר שנבחר לא מופיעים שם או מספר טלפון.");
-    fillEmployeeFromContact(name,phone);
-    $("employeeError").textContent="פרטי איש הקשר נטענו. בדוק אותם ולחץ על הוספת עובד.";
-  }catch(error){
-    if(error?.name==="AbortError")return;
-    alert(error?.message||"לא ניתן לפתוח את אנשי הקשר. בדוק שהאפשרות Contact Picker API מופעלת בהגדרות Safari.");
-  }
+  const shortcutUrl="shortcuts://run-shortcut?name="+encodeURIComponent("בחירת עובד בראשית");
+  location.href=shortcutUrl;
 }
 function attachEvents(){
   $("loginForm").onsubmit=async e=>{e.preventDefault();setError("loginError","");try{const d=await auth({action:"login",email:$("loginEmail").value,password:$("loginPassword").value});state.user=d.user;await afterLogin()}catch(x){setError("loginError",x.message)}};
@@ -915,6 +915,7 @@ function preparePrintBoard(){
 async function afterLogin(){
   if(state.user.mustChangePassword){showOnly("passwordShell");return}
   await loadData();showOnly("appShell");startAutoRefresh();
+  applyEmployeeContactFromUrl();
 }
 async function initAuth(){
   const worker=new URLSearchParams(location.search).get("worker");
