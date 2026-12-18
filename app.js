@@ -492,6 +492,26 @@ async function enablePushNotifications(){
   }
 }
 
+function cleanVCardValue(value){
+  return String(value||"").replace(/\\n/gi," ").replace(/\\,/g,",").replace(/\\;/g,";").replace(/\\\\/g,"\\").trim();
+}
+function fillEmployeeFromContact(name,phone){
+  if(name)$("employeeName").value=String(name).trim().slice(0,100);
+  if(phone)$("employeePhone").value=String(phone).replace(/^tel:/i,"").trim().slice(0,30);
+  $("employeeName").focus();
+}
+async function pickEmployeeContact(){
+  if(navigator.contacts?.select){
+    try{const contacts=await navigator.contacts.select(["name","tel"],{multiple:false});const contact=contacts?.[0];if(!contact)return;const name=Array.isArray(contact.name)?contact.name[0]:"";const phone=Array.isArray(contact.tel)?contact.tel[0]:"";if(!name&&!phone)throw new Error("לא נמצאו שם או מספר טלפון באיש הקשר.");fillEmployeeFromContact(name,phone);return;}
+    catch(error){if(error?.name==="AbortError")return;alert(error?.message||"לא ניתן לקרוא את איש הקשר. אפשר לייבא קובץ vCard.");return;}
+  }
+  $("contactVcfFile").click();
+}
+async function importEmployeeVCard(file){
+  if(!file)return;
+  try{let raw=await file.text();raw=raw.replace(/\r?\n[ \t]/g,"");const card=(raw.match(/BEGIN:VCARD[\s\S]*?END:VCARD/i)||[])[0];if(!card)throw new Error("הקובץ אינו מכיל איש קשר בפורמט vCard.");const lines=card.split(/\r?\n/);let name="",phone="";for(const line of lines){const idx=line.indexOf(":");if(idx<0)continue;const key=line.slice(0,idx).split(";")[0].toUpperCase();const value=cleanVCardValue(line.slice(idx+1));if(!name&&(key==="FN"||key==="N"))name=value;if(!phone&&key==="TEL")phone=value;}if(!name&&!phone)throw new Error("לא נמצא שם או מספר טלפון בקובץ.");fillEmployeeFromContact(name,phone);$("employeeError").textContent="פרטי איש הקשר נטענו. בדוק אותם ולחץ על הוספת עובד.";}
+  catch(error){alert(error?.message||"לא ניתן לייבא את איש הקשר.")}finally{$("contactVcfFile").value="";}
+}
 function attachEvents(){
   $("loginForm").onsubmit=async e=>{e.preventDefault();setError("loginError","");try{const d=await auth({action:"login",email:$("loginEmail").value,password:$("loginPassword").value});state.user=d.user;await afterLogin()}catch(x){setError("loginError",x.message)}};
   $("setupForm").onsubmit=async e=>{e.preventDefault();setError("setupError","");try{const d=await auth({action:"setup",setupSecret:$("setupSecret").value,name:$("ownerName").value,email:$("ownerEmail").value,password:$("ownerPassword").value});state.user=d.user;await afterLogin()}catch(x){setError("setupError",x.message)}};
@@ -508,6 +528,8 @@ function attachEvents(){
   $("assignmentSlot").onchange=()=>{const off=$("assignmentSlot").value==="off";$("assignmentTimes").hidden=off;if(!off)updateAssignmentDefaults()};
   $("assignmentForm").onsubmit=async e=>{e.preventDefault();setError("assignmentError","");const branchId=$("assignmentBranch").value;if(!branchId){setError("assignmentError","בחר סניף לפני הוספת משמרת.");return}try{await api({action:"addAssignment",branchId:branchId,employeeId:$("assignmentEmployee").value,date:$("assignmentDate").value,slot:$("assignmentSlot").value,startTime:$("assignmentStart").value,endTime:$("assignmentEnd").value,notes:$("assignmentNotes").value});$("assignmentNotes").value="";await loadData()}catch(x){setError("assignmentError",x.message)}};
   $("employeeSearch").oninput=()=>{state.employeeSearch=$("employeeSearch").value;renderEmployees()};
+  $("pickContactBtn").onclick=pickEmployeeContact;
+  $("contactVcfFile").onchange=e=>importEmployeeVCard(e.target.files?.[0]);
   $("employeeForm").onsubmit=async e=>{e.preventDefault();setError("employeeError","");const ids=state.user.role==="owner"?[...document.querySelectorAll('input[name="employeeBranch"]:checked')].map(x=>x.value):state.branches.map(b=>b.id);try{await api({action:"addEmployee",name:$("employeeName").value,phone:$("employeePhone").value,branchIds:ids});$("employeeName").value="";$("employeePhone").value="";await loadData()}catch(x){setError("employeeError",x.message)}};
   $("generateBranchCredentialsBtn").onclick=async()=>{
     setError("credentialsError","");
