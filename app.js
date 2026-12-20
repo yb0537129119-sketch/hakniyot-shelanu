@@ -58,6 +58,8 @@ function renderApp(){
   $("userChip").textContent=(state.user.role==="owner"?"בעל הרשת":"מנהל סניף")+" · "+state.user.name;
   $("userChip").hidden=false;$("logoutBtn").hidden=false;refreshPushButton();
   $("weekDate").value=state.weekStart;
+  const weekEnd=addDays(state.weekStart,6);
+  $("weekRange").textContent=niceDate(state.weekStart,{day:"numeric",month:"2-digit"})+"–"+niceDate(weekEnd,{day:"numeric",month:"2-digit",year:"numeric"});
   $("managerPanel").hidden=state.user.role!=="owner";
   const all=state.user.role==="owner";
   $("branchSelect").disabled=state.user.role!=="owner"&&state.branches.length<=1;
@@ -284,6 +286,7 @@ function computeWarnings(){
 function renderWarnings(){
   const warnings=computeWarnings();$("metricAlerts").textContent=warnings.length;
   const alertsCount=$("alertsCount");if(alertsCount)alertsCount.textContent=warnings.length;
+  const navAlertsCount=$("navAlertsCount");if(navAlertsCount)navAlertsCount.textContent=warnings.length;
   $("alertsList").innerHTML=warnings.length?warnings.map(w=>'<div class="alert-row"><span class="alert-icon">!</span><span>'+esc(w.text)+'</span></div>').join(""):'<div class="success-state">✓ אין התראות פתוחות בשבוע הנבחר.</div>';
   const rows=weekAssignments(),ids=new Set(rows.map(a=>a.employee_id)),hours=rows.reduce((s,a)=>s+hoursBetween(a.start_time,a.end_time),0);
   $("metricShifts").textContent=rows.length;$("metricPeople").textContent=ids.size;$("metricHours").textContent=hours.toFixed(1);
@@ -529,6 +532,11 @@ function attachEvents(){
   $("dayViewBtn").onclick=()=>{state.scheduleView="day";setScheduleView("day")};
   $("branchSelect").onchange=()=>{state.branch=$("branchSelect").value;loadData().catch(e=>alert(e.message))};
   $("weekDate").onchange=()=>{state.weekStart=sunday($("weekDate").value);loadData().catch(e=>alert(e.message))};
+  $("weekPrevBtn").onclick=()=>{state.weekStart=addDays(state.weekStart,-7);loadData().catch(e=>alert(e.message))};
+  $("weekNextBtn").onclick=()=>{state.weekStart=addDays(state.weekStart,7);loadData().catch(e=>alert(e.message))};
+  $("weekTodayBtn").onclick=()=>{state.weekStart=sunday(localDate(new Date()));loadData().catch(e=>alert(e.message))};
+  document.querySelectorAll(".section-nav a").forEach(link=>link.addEventListener("click",()=>{try{sessionStorage.setItem("bereshitLastSection",link.hash)}catch{}}));
+  try{const last=sessionStorage.getItem("bereshitLastSection");if(last&&document.querySelector(last))history.replaceState(null,"",last)}catch{}
   $("assignmentDate").onchange=()=>updateAssignmentDefaults();
   $("assignmentBranch").onchange=()=>updateAssignmentDefaults();
   $("assignmentSlot").onchange=()=>{const off=$("assignmentSlot").value==="off";$("assignmentTimes").hidden=off;if(!off)updateAssignmentDefaults()};

@@ -1695,3 +1695,16 @@ body:has(#passwordShell:not([hidden])) .ambient{opacity:.16;filter:blur(90px)}
   .assignment-panel .compact input,
   .assignment-panel .compact select { min-width: 0; font-size: 11px; padding: 9px 7px; }
 }
+
+/* P0-1/P0-2: accessible section navigation and week controls */
+.section-nav{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:7px;overflow-x:auto;white-space:nowrap;padding:9px 12px;margin:0 0 16px;background:rgba(255,250,241,.97);border:1px solid var(--line);border-radius:14px;box-shadow:0 8px 22px rgba(39,29,17,.08);scrollbar-width:thin}
+.section-nav a{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:7px 12px;border-radius:10px;color:#594321;text-decoration:none;font-size:12px;font-weight:800}
+.section-nav a:hover,.section-nav a:focus-visible{background:#f0e1c1;outline:2px solid #bb9650;outline-offset:1px}
+.nav-count{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 5px;border-radius:20px;background:#9f252b;color:white;font-size:10px}
+.week-navigation{align-items:center;flex-wrap:wrap}
+.week-range{font-size:12px;color:#594321;white-space:nowrap;padding:0 5px;font-variant-numeric:tabular-nums}
+.branch-tabs{display:none!important}
+.toolbar-main>.control-label{min-width:190px}
+.toolbar-main>.control-label:last-child{min-width:220px}
+@media(max-width:760px){.section-nav{top:0;margin-left:-4px;margin-right:-4px;border-radius:12px}.section-nav a{padding:7px 10px}.toolbar{align-items:stretch;flex-direction:column}.toolbar-main{width:100%;flex-direction:column}.toolbar-main>.control-label{width:100%;min-width:0}.week-navigation{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.week-navigation #weekRange{grid-column:1/-1;text-align:center;grid-row:2}.week-navigation #refreshBtn,.week-navigation #copyWeekBtn{grid-column:span 1}}
+@media(prefers-reduced-motion:reduce){.section-nav *{scroll-behavior:auto!important;transition:none!important}}

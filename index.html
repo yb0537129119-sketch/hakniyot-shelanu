@@ -86,14 +86,28 @@
             <input id="weekDate" type="date">
           </label>
         </div>
-        <div class="toolbar-buttons">
-          <button id="refreshBtn" class="btn btn-soft">⟳ רענון</button>
-          <button id="copyWeekBtn" class="btn btn-soft">העתק שבוע קודם</button>
+        <div class="toolbar-buttons week-navigation">
+          <button id="weekPrevBtn" class="btn btn-ghost" type="button">שבוע קודם</button>
+          <button id="weekTodayBtn" class="btn btn-soft" type="button">היום</button>
+          <button id="weekNextBtn" class="btn btn-ghost" type="button">שבוע הבא</button>
+          <strong id="weekRange" class="week-range" aria-live="polite"></strong>
+          <button id="refreshBtn" class="btn btn-soft" type="button">⟳ רענון</button>
+          <button id="copyWeekBtn" class="btn btn-soft" type="button">העתק שבוע קודם</button>
         </div>
-        <div id="branchTabs" class="branch-tabs" aria-label="בחירת סניף"></div>
+        <div id="branchTabs" class="branch-tabs" aria-label="בחירת סניף" hidden></div>
       </section>
 
-      <section class="dashboard-panel panel">
+      <nav class="section-nav" aria-label="ניווט ראשי">
+        <a href="#scheduleSection">סידור</a>
+        <a href="#alertsSection">התראות <span id="navAlertsCount" class="nav-count">0</span></a>
+        <a href="#confirmationsSection">אישורים</a>
+        <a href="#leaveSection">חופשות</a>
+        <a href="#employeesSection">עובדים</a>
+        <a href="#reportsSection">דוחות</a>
+        <a href="#historySection">היסטוריה</a>
+      </nav>
+
+      <section id="dashboardSection" class="dashboard-panel panel">
         <div class="dashboard-heading">
           <div><p class="kicker">מרכז הבקרה</p><h2 id="dashboardGreeting">תמונת מצב שבועית</h2><p id="dashboardSubheading" class="muted">כל מה שדורש תשומת לב במקום אחד.</p></div>
           <span id="dashboardDate" class="dashboard-date"></span>
@@ -114,7 +128,7 @@
 
       <section class="content-grid">
         <div class="main-column">
-          <section class="panel schedule-panel">
+          <section id="scheduleSection" class="panel schedule-panel">
             <div class="panel-heading">
               <div><p class="kicker">סידור שבועי</p><h2>לוח משמרות שבועי</h2></div>
               <div class="heading-actions"><button id="matrixViewBtn" class="btn btn-soft">טבלה שבועית</button><button id="dayViewBtn" class="btn btn-ghost">לפי יום</button><button id="undoBtn" class="btn btn-ghost">↶ ביטול שינוי אחרון</button><button id="printBtn" class="btn btn-ghost">📄 PDF סידור שבועי</button></div>
@@ -140,18 +154,18 @@
               <p id="assignmentError" class="form-error" role="alert"></p>
             </form>
           </section>
-          <details class="panel manager-accordion alerts-accordion">
+          <details id="alertsSection" class="panel manager-accordion alerts-accordion">
             <summary class="panel-heading manager-accordion-toggle">
               <div><p class="kicker">בדיקת סידור</p><h2>התראות ובקרת שיבוץ</h2><span class="manager-accordion-hint">פתיחת פירוט התראות לפי צורך</span></div>
               <span class="manager-accordion-meta"><b id="alertsCount">0</b><span class="manager-accordion-indicator" aria-hidden="true">＋</span></span>
             </summary>
             <div id="alertsList" class="alerts-list manager-accordion-content"><div class="empty-state">אין נתונים עדיין.</div></div>
           </details>
-          <section class="panel">
+          <section id="confirmationsSection" class="panel">
             <div class="panel-heading"><div><p class="kicker">אישורי עובדים</p><h2>אישורי עובדים ואילוצים</h2></div></div>
             <div id="confirmationsList" class="confirmations-list"><div class="empty-state">טוען אישורים...</div></div>
           </section>
-          <section class="panel">
+          <section id="leaveSection" class="panel">
             <div class="panel-heading"><div><p class="kicker">בקשות עובדים</p><h2>חופשות והיעדרויות</h2></div><span class="panel-icon">◷</span></div>
             <div id="leaveRequestsList" class="manager-requests"><div class="empty-state">טוען בקשות...</div></div>
           </section>
@@ -159,7 +173,7 @@
 
         <aside class="side-column">
 
-          <details class="panel employee-directory">
+          <details id="employeesSection" class="panel employee-directory">
             <summary class="panel-heading employee-directory-toggle">
               <div><p class="kicker">ניהול צוות</p><h2>עובדים</h2><span class="employee-directory-hint">פתיחת רשימת העובדים וניהול פרטים</span></div>
               <span class="employee-directory-indicator" aria-hidden="true">＋</span>
@@ -215,7 +229,7 @@
             </form>
           </section>
 
-          <section class="panel export-panel">
+          <section id="reportsSection" class="panel export-panel">
             <div class="panel-heading"><div><p class="kicker">דוחות וייצוא</p><h2>ייצוא ושיתוף</h2></div></div>
             <button id="weeklyHoursPdfBtn" class="btn btn-primary full">📄 דוח שעות שבועי · PDF</button>
             <button id="monthlyHoursPdfBtn" class="btn btn-primary full">📄 דוח שעות חודשי · PDF</button>
@@ -225,7 +239,7 @@
             <button id="whatsappTextBtn" class="btn btn-soft full">העתקת סידור לוואטסאפ</button>
             <p class="muted tiny">דוחות מציגים שעות מתוכננות מול שעות נוכחות שאושרו על ידי מנהל. דיווחים ממתינים אינם נכללים בסיכום המאושר; אין לראות בדוח זה תחליף לבדיקת שכר.</p>
           </section>
-          <details class="panel history-directory">
+          <details id="historySection" class="panel history-directory">
             <summary class="panel-heading history-directory-toggle">
               <div><p class="kicker">מעקב ובקרה</p><h2>היסטוריית שינויים</h2><span class="history-directory-hint">צפייה בפעולות שבוצעו במערכת</span></div>
               <span class="history-directory-indicator" aria-hidden="true">＋</span>
